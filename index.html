@@ -24,8 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.3 -apple-system,
 .big{font-size:clamp(44px,16vw,92px);font-weight:300;line-height:.95;color:var(--lav);letter-spacing:-1px}
 .big .u{font-size:.28em;letter-spacing:0;color:var(--mute);vertical-align:.25em;margin-left:2px}
 .cond{color:var(--rainInk);font-size:clamp(15px,4.2vw,22px);margin-top:6px}
-.when{margin-top:8px;font-size:clamp(15px,4.2vw,22px)}
-.when b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.when{margin-top:8px;font-size:clamp(15px,4.2vw,22px);display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.when b{font-weight:600;font-variant-numeric:tabular-nums}
 .when span{color:var(--mute)}
 .side{display:grid;gap:12px;align-content:start;text-align:right}
 .lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.3px}
@@ -53,9 +53,21 @@ button.tag{pointer-events:auto;cursor:pointer}
 .mini .mi{display:grid;line-height:1.2;font-size:12px;color:var(--rainInk)}
 .mini .mi{flex:1}
 .mini .mi b{color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+.mini .mi span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini .ms{color:var(--mute);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .info{margin-left:auto;width:32px;height:32px;flex:none;border-radius:50%;border:1px solid #47434f;background:#1b1922;color:var(--lav);font:italic 600 16px/1 Georgia,serif;cursor:pointer}
 .info:focus-visible,.seg button:focus-visible,.done:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+.aq{font-size:clamp(17px,4.6vw,26px)}
+.load{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-content:center;justify-items:center;gap:14px;padding:16px;text-align:center}
+.load[hidden]{display:none}
+.load svg{width:72px;height:72px}
+.load .ray{transform-origin:36px 36px;animation:spin 9s linear infinite}
+.load p{margin:0;color:var(--mute);font-size:15px;max-width:30ch}
+.load .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.load button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.load .ray{animation:none}}
+.sim{justify-self:start;background:none;border:1px solid #47434f;color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;min-height:34px;cursor:pointer}
 .pop{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:8px}
 .pop[hidden]{display:none}
 .pin{background:#1b1922;border-radius:16px;padding:16px;width:100%;max-width:360px;max-height:100%;overflow:auto;display:grid;gap:12px}
@@ -79,6 +91,8 @@ button.tag{pointer-events:auto;cursor:pointer}
   .prow{font-size:12px}
   .seg button{min-width:30px;min-height:30px;font-size:12px}
   .pin p{font-size:11px}
+  .load svg{width:48px;height:48px}.load p{font-size:12px}.load button{min-height:32px;padding:4px 12px;font-size:12px}
+  .sim{font-size:11px;min-height:28px;padding:3px 10px}
   .done{min-height:30px;padding:4px 12px;font-size:12px}
 }
 </style>
@@ -99,6 +113,7 @@ button.tag{pointer-events:auto;cursor:pointer}
         <div><div class="lbl">Wind</div><div class="val" id="wind">-- mph</div></div></div>
       <div class="ico"><svg viewBox="-20 -20 40 40" aria-hidden="true" id="moonIco"></svg>
         <div><div class="lbl">Moon</div><div class="val"><span id="moon">--</span><small id="moonPct"></small></div></div></div>
+      <div><div class="lbl">Air quality</div><div class="val"><span class="aq" id="aq">--</span><small id="aqn"></small></div></div>
     </div>
   </header>
   <div class="mini" id="mini"><button class="tap mt" id="mTemp" type="button" aria-label="Temperature, tap to switch between Fahrenheit and Celsius">--°</button><div class="mi"><button class="tap" id="mTime" type="button" aria-label="Time, tap to switch between 12 and 24 hour"><b id="mClock">--</b></button><span id="mSub"></span><span class="ms" id="mPlace"></span></div><button class="info" id="info2" type="button" aria-label="Settings and info">i</button></div>
@@ -108,12 +123,18 @@ button.tag{pointer-events:auto;cursor:pointer}
     <div class="tags" id="tags"></div>
   </div>
   <div class="days"><svg class="strip" id="strip" tabindex="0" role="img" aria-label="Daily overview, drag to scrub or tap a day to jump to it"></svg></div>
+  <div class="load" id="load" role="status" aria-live="polite">
+    <svg viewBox="0 0 72 72" aria-hidden="true"><g class="ray"><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(0 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(45 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(90 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(135 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(180 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(225 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(270 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(315 36 36)"/></g><circle cx="36" cy="36" r="13" fill="#f5dc68"/><path d="M22 52a10 10 0 0 1 9-10 13 13 0 0 1 24 3 8 8 0 0 1-1 16H25a8 8 0 0 1-3-9Z" fill="#8e9096"/></svg>
+    <p id="loadMsg">Loading forecast…</p>
+    <div class="btns" id="loadBtns" hidden><button type="button" id="retryBtn">Try again</button><button type="button" id="simBtn2">Simulate data</button></div>
+  </div>
   <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-label="Settings and info">
     <div class="pin">
       <div class="prow"><span>Days shown</span><div class="seg" id="segDays"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="10">10</button></div></div>
       <div class="prow"><span>Temperature</span><div class="seg" id="segUnit"><button type="button" data-v="F">°F</button><button type="button" data-v="C">°C</button></div></div>
       <div class="prow"><span>Clock</span><div class="seg" id="segClock"><button type="button" data-v="24">24h</button><button type="button" data-v="12">12h</button></div></div>
       <p id="note"></p>
+      <button class="sim" id="simBtn" type="button">Simulate data</button>
       <button class="done" id="popClose" type="button">Done</button>
     </div>
   </div>
@@ -185,19 +206,23 @@ function sample(){
     const temp=44+3.5*Math.sin(i/55+ph[3])-4*Math.cos((h-15)/24*6.283)-(100-cc)/40;
     const ws=2+4*Math.abs(Math.sin(i/13+ph[4]));
     const pr=pp>30?Math.round((pp-30)/70*.07*(.3+1.4*r())*(1+Math.sin(i/9+ph[6]))*100)/100:0;
-    pts.push({t,temp,dew:temp-2-(100-cc)/18,app:temp-ws*.4,pp,pr,cc,ws,wd:(200+50*Math.sin(i/30+ph[5])+360)%360});
+    pts.push({t,temp,dew:temp-2-(100-cc)/18,app:temp-ws*.4,pp,pr,cc,ws,wd:(200+50*Math.sin(i/30+ph[5])+360)%360,aqi:i<168?Math.round(38+22*Math.sin(i/17+ph[7])-pp/8):null});
   }
   return {pts,tz,lat,lon,sample:true,place:'Seattle, WA'};
 }
 async function live(){
   let lat=47.61,lon=-122.33,here=false;
+  msg('Finding your location…');
   try{const p=await new Promise((ok,no)=>{navigator.geolocation.getCurrentPosition(ok,no,{timeout:4000,maximumAge:6e5});setTimeout(no,4500)});lat=p.coords.latitude;lon=p.coords.longitude;here=true}catch(e){}
   const u='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+
     '&hourly=temperature_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m'+
     '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10&timeformat=unixtime';
-  const ac=new AbortController();setTimeout(()=>ac.abort(),8000);
-  const j=await (await fetch(u,{signal:ac.signal})).json(),H=j.hourly;
-  const pts=H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i]}));
+  const aqU='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+'&hourly=us_aqi&timezone=auto&forecast_days=7&timeformat=unixtime';
+  const get=async url=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}};
+  msg('Loading forecast…');
+  const [j,aq]=await Promise.all([get(u),get(aqU).catch(()=>null)]),H=j.hourly;
+  const aqm=new Map();if(aq&&aq.hourly)aq.hourly.time.forEach((t,i)=>aqm.set(t,aq.hourly.us_aqi[i]));
+  const pts=H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i],aqi:aqm.has(t)?aqm.get(t):null}));
   return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place:here?'Current location':'Seattle, WA'};
 }
 function prep(d){
@@ -217,7 +242,7 @@ function clock(t,compact){
 const hourLbl=h=>U.h12?(h%12||12)+(h<12?'a':'p'):String(h).padStart(2,'0');
 const inch=v=>v>=1?v.toFixed(1)+'″':v.toFixed(2).replace(/^0/,'')+'″';
 const lerp=(a,b,k)=>a+(b-a)*k;
-function at(fr){const P=D.pts,i=Math.max(0,Math.min(P.length-1,Math.floor(fr))),j=Math.min(P.length-1,i+1),k=Math.max(0,Math.min(1,fr-i));const o={};for(const key of['t','temp','dew','app','pp','pr','cc','ws'])o[key]=lerp(P[i][key],P[j][key],k);const n=P[k<.5?i:j];o.wd=n.wd;o.day=n.day;o.prH=n.pr;o.alt=sunAlt(o.t);o.rb=rainbow(o);return o}
+function at(fr){const P=D.pts,i=Math.max(0,Math.min(P.length-1,Math.floor(fr))),j=Math.min(P.length-1,i+1),k=Math.max(0,Math.min(1,fr-i));const o={};for(const key of['t','temp','dew','app','pp','pr','cc','ws'])o[key]=lerp(P[i][key],P[j][key],k);const n=P[k<.5?i:j];o.wd=n.wd;o.aqi=n.aqi;o.day=n.day;o.prH=n.pr;o.alt=sunAlt(o.t);o.rb=rainbow(o);return o}
 function condition(p){
   if(p.pp>=70)return p.prH>=.1?'Heavy rain':'Rain likely';
   if(p.pp>=40)return 'Possible rain';
@@ -374,6 +399,11 @@ function chips(p){
   for(const q of pos)el[q.i].style.top=Math.round(q.y)+'px';
 }
 
+function aqiCat(v){
+  if(v==null)return['n/a','var(--mute)'];
+  return v<=50?['Good','#a9cb7f']:v<=100?['Moderate','#e5c84f']:v<=150?['Unhealthy for some','#ef9a4a']:v<=200?['Unhealthy','#ec6a5f']:v<=300?['Very unhealthy','#b886e0']:['Hazardous','#c0526a'];
+}
+
 // ---------- readout ----------
 function readout(){
   const p=at(f),ms=p.t*1000,mp=moonP(p.t),rb=p.rb;
@@ -390,7 +420,8 @@ function readout(){
   chips(p);
   $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);
   $('mTemp').textContent=deg(p.temp);$('mClock').textContent=fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true);
-  $('mSub').textContent=condition(p);
+  const aq=aqiCat(p.aqi);$('aq').textContent=aq[0];$('aq').style.color=aq[1];$('aqn').textContent=p.aqi==null?'':'US AQI '+Math.round(p.aqi);
+  $('mSub').textContent=condition(p)+(p.aqi==null?'':' · AQI '+Math.round(p.aqi));
 }
 
 // ---------- wiring ----------
@@ -437,13 +468,22 @@ window.addEventListener('resize',layout);
 function start(d){
   prep(d);fNow=f=Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);
   $('place').textContent=d.place;
-  $('src').textContent=d.sample?'sample data':'Open-Meteo';
-  $('mPlace').textContent=d.place+' · '+(d.sample?'sample data':'Open-Meteo');
-  $('note').textContent=(d.sample?'Sample forecast. Live Open-Meteo data loads when this page is hosted outside Claude. ':'Forecast: Open-Meteo.com. ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud.';
+  $('src').textContent=d.sample?'simulated':'Open-Meteo';
+  $('mPlace').textContent=d.place+' · '+(d.sample?'simulated':'Open-Meteo');
+  $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
+  $('load').hidden=true;
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast and air quality: Open-Meteo.com. ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud.';
   layout();
 }
-start(sample());
-live().then(start).catch(()=>{});
+function msg(t){$('loadMsg').textContent=t}
+function boot(){
+  $('load').hidden=false;$('loadBtns').hidden=true;
+  live().then(start).catch(()=>{msg('Couldn\'t load the forecast. Check your connection, or try simulated data.');$('loadBtns').hidden=false;$('retryBtn').focus()});
+}
+$('retryBtn').addEventListener('click',boot);
+$('simBtn2').addEventListener('click',()=>start(sample()));
+$('simBtn').addEventListener('click',()=>{const wasSample=D&&D.sample;closePop();if(wasSample)boot();else start(sample())});
+boot();
 }
 </script>
 </body>
