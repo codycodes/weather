@@ -385,7 +385,7 @@ function cloudFill(id,area,W,y0,y1,tile){ // gradient deck + two scales of textu
   if(t)s+=`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}q)" opacity=".75"/><rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}p)" opacity=".6"/>`;
   return s+`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}e)"/></g>`;
 }
-const rbMin=()=>U.rb===false?Infinity:(U.rbMin||0);
+const rbMin=()=>U.rb===false?Infinity:(U.rbMin??50);
 function spans(P,min,xf,pad,minW,gap){ // rainbow windows as x-ranges; ranges that would touch or overlap become one bow
   const out=[];
   for(const [a,b] of runs(P,min)){let xa=xf(a)-pad,xb=xf(b)+pad;if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
@@ -536,7 +536,7 @@ strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 const pop=$('pop');let opener=null;
-function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin||0));$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
+function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin??50));$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
 function openPop(e){opener=e.currentTarget;renderAlerts();sync();pop.hidden=false;$('popClose').focus()}
 function closePop(){pop.hidden=true;if(opener)opener.focus()}
 $('info1').addEventListener('click',openPop);$('info2').addEventListener('click',openPop);
