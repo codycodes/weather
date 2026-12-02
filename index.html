@@ -233,15 +233,29 @@ function bow(xa,xb,base,maxH,bw,P,Dp,label,id,fs){ // primary (and faint seconda
     s+=`<path id="${id}" d="${arc(-tg)}" fill="none"/><text font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(40,30,70,.55)" stroke-width="3" paint-order="stroke"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${label}</textPath></text>`}
   return s;
 }
-function billows(P,x,cy,x0,W,step,r0,top,grad){ // rounded cloud puffs along the cloud base, plus soft texture inside
-  let s='',t='',i=0;const n=P.length;
-  for(let xx=x0;xx<=W+step;xx+=step){
-    while(i<n-2&&x(i+1)<xx)i++;const k=Math.max(0,Math.min(1,(xx-x(i))/(x(i+1)-x(i)||1))),c=lerp(P[i].cc,P[i+1].cc,k);
-    if(c<4)continue;const y=cy(c),w=.5+.5*Math.sin(xx*.071)*Math.cos(xx*.023),r=r0*(.7+.8*w)*(.55+c/220);
-    s+=`<circle cx="${xx.toFixed(1)}" cy="${(y-r*.45).toFixed(1)}" r="${r.toFixed(1)}" fill="url(#${grad})"/>`;
-    if(y-top>r0*4&&Math.sin(xx*.13)>.2)t+=`<circle cx="${xx.toFixed(1)}" cy="${(top+(y-top)*(.35+.3*w)).toFixed(1)}" r="${(r0*1.6).toFixed(1)}" fill="#fff" opacity=".06"/>`;
-  }
-  return t+s;
+let TEX=null;
+function cloudTex(){ // tileable fractal-noise cloud texture, made once
+  if(TEX!==null)return TEX;TEX='';
+  try{
+    const NX=256,NY=128,c=document.createElement('canvas');c.width=NX;c.height=NY;const g=c.getContext('2d'),im=g.createImageData(NX,NY),r=rng(11);
+    const oct=[[3,.48],[6,.27],[12,.14],[24,.07],[48,.04]].map(([n,w])=>({n,m:n*2,w,v:Array.from({length:n*n*2},r)}));
+    const sm=t=>t*t*(3-2*t);
+    for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){
+      let v=0;for(const o of oct){const fx=x/NX*o.m,fy=y/NY*o.n,x0=Math.floor(fx),y0=Math.floor(fy),tx=sm(fx-x0),ty=sm(fy-y0),q=(a,b)=>o.v[(b%o.n)*o.m+(a%o.m)];
+        v+=o.w*lerp(lerp(q(x0,y0),q(x0+1,y0),tx),lerp(q(x0,y0+1),q(x0+1,y0+1),tx),ty)}
+      const k=Math.max(0,Math.min(1,(v-.3)/.45)),e=k*k*(3-2*k),i=(y*NX+x)*4,l=lerp(112,240,e);
+      im.data[i]=l;im.data[i+1]=l+2;im.data[i+2]=l+6;im.data[i+3]=Math.round(255*(.2+.75*e));
+    }
+    g.putImageData(im,0,0);TEX=c.toDataURL();
+  }catch(e){}
+  return TEX;
+}
+function cloudFill(id,area,W,y0,y1,tile){ // gradient deck + two scales of texture, clipped to the cloud line
+  const t=cloudTex(),pat=(pid,sz,dx,dy)=>`<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${sz*2}" height="${sz}" x="${dx}" y="${y0+dy}"><image href="${t}" width="${sz*2}" height="${sz}" preserveAspectRatio="none"/></pattern>`;
+  let s=`<defs>${cloudGrad(id+'g',y0,y1)}<clipPath id="${id}c"><path d="${area}"/></clipPath>${t?pat(id+'p',tile,0,0)+pat(id+'q',tile*1.7,tile*.61,tile*.43):''}<linearGradient id="${id}e" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y1}"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#3a3d44" stop-opacity=".25"/></linearGradient></defs>`;
+  s+=`<g clip-path="url(#${id}c)"><rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}g)"/>`;
+  if(t)s+=`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}q)" opacity=".75"/><rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}p)" opacity=".6"/>`;
+  return s+`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}e)"/></g>`;
 }
 function runs(P,min){const out=[];let a=-1;P.forEach((p,i)=>{if(p.rb.P>=min){if(a<0)a=i}else if(a>=0){out.push([a,i-1]);a=-1}});if(a>=0)out.push([a,P.length-1]);return out}
 
@@ -254,12 +268,12 @@ function drawHourly(){
   const lo=Math.min(...P.map(p=>Math.min(p.temp,p.dew))),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo);
   const ty=v=>TOP+ch*(small?.62:.66)-(v-lo)/rg*ch*.3,cy=v=>TOP+v/100*ch,ry=v=>B-v/100*ch*.62;
   const dn=fm(D.tz,{weekday:'long'}),orbR=Math.max(8,Math.min(ch*.07,28)),orbY=TOP+orbR*2.4;
-  let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath>${cloudGrad('hcg',TOP,B)}</defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
+  let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath></defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
   for(const e of D.sun){const sx=xt(e.noon);if(sx>-200&&sx<W+200)s+=sunSvg(sx,orbY,orbR,true)}
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2,mx=xt(m);if(mx>-50&&mx<W+50)s+=moonSvg(mx,orbY,orbR*.8,moonP(m))}
   const cl=[[0,cy(P[0].cc)],...P.map((p,i)=>[x(i),cy(p.cc)]),[W,cy(last(P).cc)]];
   const cc=curve(cl),rl=curve([[0,ry(P[0].pp)],...P.map((p,i)=>[x(i),ry(p.pp)]),[W,ry(last(P).pp)]]);
-  s+=`<path d="${cc}L${W} ${TOP}L0 ${TOP}Z" fill="url(#hcg)"/>`+billows(P,x,cy,0,W,pph*.5,ch*.045,TOP,'hcg');
+  s+=cloudFill('hk',`${cc}L${W} ${TOP}L0 ${TOP}Z`,W,TOP,B,small?150:220)+`<path d="${cc}" fill="none" stroke="#5d6067" stroke-width="1" opacity=".5"/>`;
   s+=`<path d="${rl}L${W} ${B}L0 ${B}Z" fill="var(--rain)" opacity=".72"/><path d="${rl}" fill="none" stroke="#5b7fc0" stroke-width="1.5"/>`;
   P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
   runs(P,8).forEach(([a,b],n)=>{let xa=x(a)-pph/2,xb=x(b)+pph/2;const minW=pph*(small?4:3.5);if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
@@ -291,10 +305,10 @@ function drawStrip(){
   const lo=Math.min(...P.map(p=>p.dew)),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo),ty=v=>T+chH*.78-(v-lo)/rg*chH*.5;
   const edge=(fn,r)=>{const v=soften(P.map(fn),r||0);return[[0,v[0]],...P.map((p,i)=>[xu(p.t),v[i]]),[W,last(v)]]};
   const wdF=fm(D.tz,{weekday:'narrow'}),orbR=Math.max(3,Math.min(dw*.08,8)),orbY=T+orbR*2.3;
-  let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath>${cloudGrad('scg',T,Bt)}</defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
+  let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath></defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
   for(const e of D.sun)s+=sunSvg(xu(e.noon),orbY,orbR,false);
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2;s+=moonSvg(xu(m),orbY,orbR*.85,moonP(m))}
-  s+=`<path d="${curve(edge(p=>T+p.cc/100*chH,2))}L${W} ${T}L0 ${T}Z" fill="url(#scg)"/>`+billows(P,i=>xu(P[0].t)+i*dw/24,v=>T+v/100*chH,0,W,dw/7,chH*.05,T,'scg');
+  s+=cloudFill('sk',`${curve(edge(p=>T+p.cc/100*chH,2))}L${W} ${T}L0 ${T}Z`,W,T,Bt,small?60:90);
   s+=`<path d="${curve(edge(p=>Bt-p.pp/100*chH*.55,2))}L${W} ${Bt}L0 ${Bt}Z" fill="var(--rain)" opacity=".72"/>`;
   const bw=dw/24;P.forEach(p=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.1)*chH*.32;s+=`<rect x="${xu(p.t)-bw/2}" y="${Bt-h}" width="${Math.max(1,bw*.85)}" height="${h}" fill="#3f63a8"/>`}});
   runs(P,15).forEach(([a,b])=>{const seg=P.slice(a,b+1);let xa=xu(P[a].t)-bw/2,xb=xu(P[b].t)+bw/2;if(xb-xa<dw*.45){const c=(xa+xb)/2;xa=c-dw*.225;xb=c+dw*.225}
