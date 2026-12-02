@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="disabled-adaptations" content="watch">
+<title>Hourly Weather Line</title>
+<style>
+/* VOICE: a quiet night instrument, glanceable from a wrist.
+   IDEA: a strip-chart recorder: the sky scrolls past a fixed needle.
+   PICTURE: the hourly chart itself: sun and moon behind a graded cloud deck, rain rising from below, rainbows where sun meets showers, temperature threading through.
+   COLOUR and TYPE: black ground, butter-yellow daylight, sand night sky, slate cloud, rain blue, lavender/violet temperature; the system face (SF on Apple devices).
+   LAYOUT: readout on top, chart filling the middle, 10-day strip edge to edge under it; on a watch the chart alone fills the screen. */
+:root{color-scheme:dark;--bg:#000;--ink:#f4f2f7;--mute:#9a97a3;--day:#f8f0c2;--night:#c4bd95;--rain:#7f9fd6;--temp:#5a1fa0;--lav:#d6c6f5;--rainInk:#a9c1f0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.3 -apple-system,system-ui,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.app{max-width:900px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;padding:max(16px,env(safe-area-inset-top)) 0 12px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:0 max(4vw,14px) 14px}
+.place{grid-column:1/-1;font-size:clamp(17px,5vw,28px);display:flex;gap:8px;align-items:center}
+.place small{font-size:12px;color:var(--mute)}
+.tap{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent}
+.tap:focus-visible,.now:focus-visible,.sc:focus-visible,.strip:focus-visible,.tag:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+.big{font-size:clamp(44px,16vw,92px);font-weight:300;line-height:.95;color:var(--lav);letter-spacing:-1px}
+.big .u{font-size:.28em;letter-spacing:0;color:var(--mute);vertical-align:.25em;margin-left:2px}
+.cond{color:var(--rainInk);font-size:clamp(15px,4.2vw,22px);margin-top:6px}
+.when{margin-top:8px;font-size:clamp(15px,4.2vw,22px)}
+.when b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.when span{color:var(--mute)}
+.side{display:grid;gap:12px;align-content:start;text-align:right}
+.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.3px}
+.val{font-size:clamp(17px,4.6vw,26px);color:var(--lav)}
+.val small{display:block;font-size:13px;color:var(--mute)}
+.ico{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.ico svg{width:40px;height:40px;flex:none}
+.now{justify-self:start;margin-top:8px;background:#26222f;color:var(--lav);border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:36px;visibility:hidden;cursor:pointer}
+.now.on{visibility:visible}
+.chart{position:relative;height:clamp(170px,48vh,560px);flex:1 0 auto;max-height:560px}
+.sc{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.sc::-webkit-scrollbar{display:none}
+.sc svg{display:block;height:100%}
+.needle{position:absolute;top:26px;bottom:0;left:var(--x0);width:2px;background:#222;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.tags{position:absolute;top:34px;left:calc(var(--x0) + 8px);display:grid;gap:6px;justify-items:start;pointer-events:none}
+.tag{font-weight:700;font-size:clamp(13px,3.6vw,19px);padding:3px 9px;border-radius:7px;color:#fff;white-space:nowrap;border:0;font-family:inherit;line-height:1.3}
+button.tag{pointer-events:auto;cursor:pointer}
+.t-tm{display:none;background:rgba(0,0,0,.72)}
+.t-cl{background:rgba(100,102,108,.8)}.t-tp{background:#5a1fa0}.t-dw{background:rgba(120,70,190,.78)}.t-rn{background:rgba(90,130,200,.88)}.t-pr{background:rgba(50,80,150,.92)}
+.t-rb{background:linear-gradient(90deg,#c8423f,#d98a2b,#c9b52e,#4a9e4f,#3e78bd,#6a4cc0);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.days{padding:14px 0 4px}
+.strip{display:block;width:100%;height:clamp(120px,28vw,240px);cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.note{font-size:12px;color:var(--mute);padding:8px max(4vw,14px) 0;text-align:center;text-wrap:balance}
+/* Apple Watch and other tiny screens: the chart is the whole screen, the 10-day strip is a scroll below */
+@media (max-width:260px){
+  .app{padding:0 0 8px}
+  .top{display:none}
+  .chart{height:100vh;height:100dvh;max-height:none;flex:none}
+  .needle{left:10px}
+  .tags{top:30px;left:16px;gap:4px}
+  .tag{font-size:12px;padding:2px 6px}
+  .t-tm{display:block}.t-cl,.t-dw,.t-pr{display:none}
+  .strip{height:104px}
+  .note{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="place"><span id="place">Seattle, WA</span><small id="src">loading…</small></div>
+    <div>
+      <button class="tap big" id="tempBtn" type="button" aria-label="Temperature, tap to switch between Fahrenheit and Celsius"><span id="temp">--°</span><span class="u" id="unit">F</span></button>
+      <div class="cond" id="cond"> </div>
+      <div class="when"><button class="tap" id="timeBtn" type="button" aria-label="Time, tap to switch between 12 and 24 hour"><b id="time">--:--</b></button><span id="date"></span></div>
+      <button class="now" id="nowBtn" type="button">Back to now</button>
+    </div>
+    <div class="side">
+      <div><div class="lbl">Feels like</div><div class="val" id="feels">--°</div></div>
+      <div class="ico"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M-19 0H19M0-19V19" stroke="#666" stroke-width="1"/><g id="arrow"><path d="M0-14 4 4 0 1-4 4Z" fill="#ddd"/></g></svg>
+        <div><div class="lbl">Wind</div><div class="val" id="wind">-- mph</div></div></div>
+      <div class="ico"><svg viewBox="-20 -20 40 40" aria-hidden="true" id="moonIco"></svg>
+        <div><div class="lbl">Moon</div><div class="val"><span id="moon">--</span><small id="moonPct"></small></div></div></div>
+      <div><div class="lbl">Rainbow</div><div class="val"><span id="rbow">--</span><small id="rbWhy"></small></div></div>
+    </div>
+  </header>
+  <div class="chart" id="chart" style="--x0:18px">
+    <div class="sc" id="sc" tabindex="0" aria-label="Hourly forecast, scroll sideways or use arrow keys"><svg id="hourly"></svg></div>
+    <div class="needle"></div>
+    <div class="tags" id="tags"></div>
+  </div>
+  <div class="days"><svg class="strip" id="strip" tabindex="0" role="img" aria-label="10-day overview, drag to scrub or tap a day to jump to it"></svg></div>
+  <div class="note" id="note"></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const sc=$('sc'),hs=$('hourly'),strip=$('strip'),chart=$('chart');
+const TOP=26,R=Math.PI/180;
+let D=null,pph=34,f=0,fNow=0,X0=18;
+let U={c:false,h12:false};
+try{Object.assign(U,JSON.parse(localStorage.getItem('wx-units')||'{}'))}catch(e){}
+const last=a=>a[a.length-1];
+
+// ---------- time, sun, moon ----------
+const fmts={};
+function fm(tz,o){const k=tz+JSON.stringify(o);return fmts[k]||(fmts[k]=new Intl.DateTimeFormat('en-US',Object.assign({timeZone:tz},o)))}
+function secOfDay(t,tz){const p={};for(const x of fm(tz,{hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(t*1000))p[x.type]=+x.value;return(p.hour%24)*3600+p.minute*60+p.second}
+const hourOf=(t,tz)=>Math.floor(secOfDay(t,tz)/3600);
+function sunDay(noonT,lat,lon){ // sunrise / solar noon / sunset (unix s) and declination for the day containing noonT
+  const n=Math.round(noonT/86400+2440587.5-2451545.0008),J=n-lon/360,M=((357.5291+0.98560028*J)%360)*R;
+  const C=1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M),L=((M/R+C+282.9372)%360)*R;
+  const tr=2451545+J+0.0053*Math.sin(M)-0.0069*Math.sin(2*L),dec=Math.asin(Math.sin(L)*Math.sin(23.44*R));
+  const cw=(Math.sin(-0.833*R)-Math.sin(lat*R)*Math.sin(dec))/(Math.cos(lat*R)*Math.cos(dec)),w=Math.acos(Math.max(-1,Math.min(1,cw)))/R;
+  const u=j=>(j-2440587.5)*86400;return{rise:u(tr-w/360),noon:u(tr),set:u(tr+w/360),dec};
+}
+function sunAlt(t){ // sun elevation in degrees at time t
+  let e=D.sun[0];for(const s of D.sun)if(Math.abs(t-s.noon)<Math.abs(t-e.noon))e=s;
+  const H=(t-e.noon)/86400*2*Math.PI,la=D.lat*R;
+  return Math.asin(Math.sin(la)*Math.sin(e.dec)+Math.cos(la)*Math.cos(e.dec)*Math.cos(H))/R;
+}
+const moonP=t=>(((t-947182440)/86400/29.530588853)%1+1)%1;
+function moonName(p){return p<.03||p>.97?'New moon':p<.22?'Waxing crescent':p<.28?'First quarter':p<.47?'Waxing gibbous':p<.53?'Full moon':p<.72?'Waning gibbous':p<.78?'Last quarter':'Waning crescent'}
+function moonSvg(cx,cy,r,p){
+  const rx=Math.abs(Math.cos(p*2*Math.PI))*r,wax=p<.5,inner=wax?(p<.25?0:1):(p<.75?0:1);
+  const lit=`M${cx} ${cy-r}A${r} ${r} 0 0 ${wax?1:0} ${cx} ${cy+r}A${rx.toFixed(2)} ${r} 0 0 ${inner} ${cx} ${cy-r}Z`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r*1.9}" fill="#fff" opacity=".12"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#55535e" opacity=".35"/><path d="${lit}" fill="#fbf8ec"/>`;
+}
+function sunSvg(cx,cy,r,big){
+  let s='';const n=big?14:8;
+  for(let k=0;k<n;k++){const a=k/n*2*Math.PI,w=big?.07:.12,r1=r*1.3,r2=r*(big?3.2:2.1);
+    s+=`<path d="M${cx+r1*Math.cos(a-w)} ${cy+r1*Math.sin(a-w)}L${cx+r2*Math.cos(a)} ${cy+r2*Math.sin(a)}L${cx+r1*Math.cos(a+w)} ${cy+r1*Math.sin(a+w)}Z" fill="#f6e27e" opacity=".75"/>`}
+  return s+`<circle cx="${cx}" cy="${cy}" r="${r*1.5}" fill="#fbeea6" opacity=".7"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#f5dc68"/>`;
+}
+
+// ---------- rainbow estimate ----------
+// A primary bow sits 42° from the antisolar point, so it is only above the horizon while the sun is below 42°;
+// the secondary sits at ~51° and is roughly a third as bright. Needs rain falling and the sun shining through a gap.
+function rainbow(p){
+  const alt=p.alt,o={P:0,D:0,alt};
+  if(alt<=0){o.why='Sun is down';return o}
+  if(alt>=42){o.why=`Sun too high (${Math.round(alt)}°)`;return o}
+  const a=Math.min(1,(42-alt)/22)*Math.min(1,alt/3),r=Math.min(1,p.pp/60)*(p.prH>=.005?1:.7),s=p.cc>=95?0:Math.min(1,(100-p.cc)/45);
+  o.P=Math.round(90*a*r*s);
+  o.D=o.P>=15&&alt<40?Math.round(o.P*(p.cc<60?.45:.25)):0;
+  o.why=o.P?`Sun ${Math.round(alt)}° up`:(p.pp<10?'No rain around':'Clouds hide the sun');
+  return o;
+}
+
+// ---------- data ----------
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function sample(){
+  const tz='America/Los_Angeles',lat=47.61,lon=-122.33,now=Date.now()/1000,t0=Math.floor(now-secOfDay(now,tz));
+  const r=rng(Math.floor(now/86400)),ph=[];for(let k=0;k<8;k++)ph.push(r()*6.28);const pts=[];
+  for(let i=0;i<240;i++){
+    const t=t0+i*3600,h=hourOf(t,tz);
+    const cc=Math.max(0,Math.min(100,58+42*Math.sin(i/19+ph[0])+26*Math.sin(i/4.5+ph[1])));
+    const pp=Math.max(0,Math.min(100,(cc-45)*1.3+28*Math.sin(i/7+ph[2])+10));
+    const temp=44+3.5*Math.sin(i/55+ph[3])-4*Math.cos((h-15)/24*6.283)-(100-cc)/40;
+    const ws=2+4*Math.abs(Math.sin(i/13+ph[4]));
+    const pr=pp>30?Math.round((pp-30)/70*.07*(.3+1.4*r())*(1+Math.sin(i/9+ph[6]))*100)/100:0;
+    pts.push({t,temp,dew:temp-2-(100-cc)/18,app:temp-ws*.4,pp,pr,cc,ws,wd:(200+50*Math.sin(i/30+ph[5])+360)%360});
+  }
+  return {pts,tz,lat,lon,sample:true,place:'Seattle, WA'};
+}
+async function live(){
+  let lat=47.61,lon=-122.33,here=false;
+  try{const p=await new Promise((ok,no)=>{navigator.geolocation.getCurrentPosition(ok,no,{timeout:4000,maximumAge:6e5});setTimeout(no,4500)});lat=p.coords.latitude;lon=p.coords.longitude;here=true}catch(e){}
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+
+    '&hourly=temperature_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m'+
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10&timeformat=unixtime';
+  const ac=new AbortController();setTimeout(()=>ac.abort(),8000);
+  const j=await (await fetch(u,{signal:ac.signal})).json(),H=j.hourly;
+  const pts=H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i]}));
+  return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place:here?'Current location':'Seattle, WA'};
+}
+function prep(d){
+  D=d;const P=d.pts;d.mid0=P[0].t-secOfDay(P[0].t,d.tz);d.nd=Math.max(1,Math.round((last(P).t+3600-d.mid0)/86400));
+  d.sun=[];for(let k=-1;k<=d.nd;k++)d.sun.push(sunDay(d.mid0+k*86400+43200,d.lat,d.lon));
+  for(const p of P){p.day=d.sun.some(s=>p.t>=s.rise&&p.t<s.set);p.alt=sunAlt(p.t);p.prH=p.pr;p.rb=rainbow(p)}
+  return d;
+}
+
+// ---------- formatting ----------
+const tv=v=>U.c?(v-32)*5/9:v,deg=v=>Math.round(tv(v))+'°';
+function clock(t,compact){
+  const s=secOfDay(t,D.tz),h=Math.floor(s/3600),m=String(Math.floor(s%3600/60)).padStart(2,'0');
+  if(!U.h12)return String(h).padStart(2,'0')+':'+m;
+  return (h%12||12)+':'+m+(compact?(h<12?'a':'p'):(h<12?' AM':' PM'));
+}
+const hourLbl=h=>U.h12?(h%12||12)+(h<12?'a':'p'):String(h).padStart(2,'0');
+const inch=v=>v>=1?v.toFixed(1)+'″':v.toFixed(2).replace(/^0/,'')+'″';
+const lerp=(a,b,k)=>a+(b-a)*k;
+function at(fr){const P=D.pts,i=Math.max(0,Math.min(P.length-1,Math.floor(fr))),j=Math.min(P.length-1,i+1),k=Math.max(0,Math.min(1,fr-i));const o={};for(const key of['t','temp','dew','app','pp','pr','cc','ws'])o[key]=lerp(P[i][key],P[j][key],k);const n=P[k<.5?i:j];o.wd=n.wd;o.day=n.day;o.prH=n.pr;o.alt=sunAlt(o.t);o.rb=rainbow(o);return o}
+function condition(p){
+  if(p.pp>=70)return p.prH>=.1?'Heavy rain':'Rain likely';
+  if(p.pp>=40)return 'Possible rain';
+  if(p.pp>=15)return 'Slight chance of rain';
+  if(p.cc>=85)return 'Overcast';if(p.cc>=50)return 'Mostly cloudy';if(p.cc>=20)return 'Partly cloudy';
+  return p.day?'Clear':'Clear night';
+}
+const path=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
+function sky(x,y0,h,W,id){ // night ground with feathered daylight between each sunrise and sunset
+  let s=`<linearGradient id="${id}a"><stop offset="0" stop-color="var(--day)" stop-opacity="0"/><stop offset="1" stop-color="var(--day)"/></linearGradient><linearGradient id="${id}b"><stop offset="0" stop-color="var(--day)"/><stop offset="1" stop-color="var(--day)" stop-opacity="0"/></linearGradient><rect x="0" y="${y0}" width="${W}" height="${h}" fill="var(--night)"/>`;
+  const fw=Math.max(4,x(3600)-x(0));
+  for(const e of D.sun){const a=x(e.rise),b=x(e.set);if(b<-fw||a>W+fw)continue;
+    s+=`<rect x="${a-fw/2}" y="${y0}" width="${fw}" height="${h}" fill="url(#${id}a)"/><rect x="${a+fw/2-.5}" y="${y0}" width="${b-a-fw+1}" height="${h}" fill="var(--day)"/><rect x="${b-fw/2}" y="${y0}" width="${fw}" height="${h}" fill="url(#${id}b)"/>`}
+  return s;
+}
+function cloudGrad(id,y0,y1){ // dense slate at the top thinning to a light veil at the cloud base
+  return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y1}"><stop offset="0" stop-color="#5f6268" stop-opacity=".97"/><stop offset=".55" stop-color="#83868c" stop-opacity=".93"/><stop offset="1" stop-color="#b3b5ba" stop-opacity=".82"/></linearGradient>`;
+}
+const RB=['#e0524f','#f08c35','#f2d64b','#62bf5f','#4b8fd8','#4f5fc6','#8a5bd6'];
+function bow(xa,xb,base,maxH,bw,P,Dp,label,id,fs){ // primary (and faint secondary) bow standing on the base line
+  const rx=(xb-xa)/2,ry=Math.min(maxH,rx*1.25),cx=(xa+xb)/2,op=.25+.6*Math.min(1,P/60);
+  const arc=(o)=>`M${cx-rx+o} ${base}A${rx-o} ${ry-o} 0 0 1 ${cx+rx-o} ${base}`;
+  let s='';
+  if(Dp>=5){const g=bw*3.5;RB.forEach((c,k)=>{s+=`<path d="${arc(-g-(RB.length-k)*bw)}" fill="none" stroke="${c}" stroke-width="${bw+.6}" opacity="${op*.4}"/>`})}
+  RB.forEach((c,k)=>{s+=`<path d="${arc(k*bw)}" fill="none" stroke="${c}" stroke-width="${bw+.6}" opacity="${op}"/>`});
+  if(label){const tg=Dp>=5?bw*3.5+RB.length*bw+4:4;
+    s+=`<path id="${id}" d="${arc(-tg)}" fill="none"/><text font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(40,30,70,.55)" stroke-width="3" paint-order="stroke"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${label}</textPath></text>`}
+  return s;
+}
+function runs(P,min){const out=[];let a=-1;P.forEach((p,i)=>{if(p.rb.P>=min){if(a<0)a=i}else if(a>=0){out.push([a,i-1]);a=-1}});if(a>=0)out.push([a,P.length-1]);return out}
+
+// ---------- hourly chart ----------
+function drawHourly(){
+  const P=D.pts,vw=sc.clientWidth,H=sc.clientHeight,small=vw<260;
+  X0=small?10:18;chart.style.setProperty('--x0',X0+'px');
+  pph=Math.max(small?32:36,Math.min(64,vw/11));
+  const W=X0+(P.length-1)*pph+vw,B=H,ch=B-TOP,x=i=>X0+i*pph,xt=t=>X0+(t-P[0].t)/3600*pph;
+  const lo=Math.min(...P.map(p=>Math.min(p.temp,p.dew))),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo);
+  const ty=v=>TOP+ch*(small?.62:.66)-(v-lo)/rg*ch*.3,cy=v=>TOP+v/100*ch*.72,ry=v=>B-v/100*ch*.62;
+  const dn=fm(D.tz,{weekday:'long'}),orbR=Math.max(8,Math.min(ch*.07,28)),orbY=TOP+orbR*2.4;
+  let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath>${cloudGrad('hcg',TOP,TOP+ch*.72)}</defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
+  for(const e of D.sun){const sx=xt(e.noon);if(sx>-200&&sx<W+200)s+=sunSvg(sx,orbY,orbR,true)}
+  for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2,mx=xt(m);if(mx>-50&&mx<W+50)s+=moonSvg(mx,orbY,orbR*.8,moonP(m))}
+  const cl=[[0,cy(P[0].cc)],...P.map((p,i)=>[x(i),cy(p.cc)]),[W,cy(last(P).cc)]];
+  s+=`<path d="${path([[0,TOP],...cl,[W,TOP]])}Z" fill="url(#hcg)"/><path d="${path(cl)}" fill="none" stroke="#6d7076" stroke-width="1.5" opacity=".8"/>`;
+  s+=`<path d="${path([[0,B],[0,ry(P[0].pp)],...P.map((p,i)=>[x(i),ry(p.pp)]),[W,ry(last(P).pp)],[W,B]])}Z" fill="var(--rain)" opacity=".72" stroke="#5b7fc0" stroke-width="1.5"/>`;
+  P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
+  runs(P,8).forEach(([a,b],n)=>{let xa=x(a)-pph/2,xb=x(b)+pph/2;const minW=pph*(small?4:3.5);if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
+    const seg=P.slice(a,b+1),mP=Math.max(...seg.map(p=>p.rb.P)),mD=Math.max(...seg.map(p=>p.rb.D));
+    s+=bow(xa,xb,B,ch*.8,Math.max(2,ch*.011),mP,mD,`Rainbow ${mP}%`+(mD>=5?` · double ${mD}%`:''),'rbh'+n,small?11:14)});
+  for(const e of D.sun)for(const t of[e.rise,e.set]){if(t>=P[0].t&&t<=last(P).t)s+=`<path d="M${xt(t)-6} ${TOP}a6 6 0 0 1 12 0Z" fill="#f5dc68"/>`}
+  P.forEach((p,i)=>{if(hourOf(p.t,D.tz)===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${B}" stroke="#777"/><text x="${x(i)+8}" y="${orbY+orbR*(small?1:2.2)+(small?18:Math.min(48,vw/9))}" font-size="${small?18:Math.min(48,vw/9)}" fill="#000" opacity=".34">${dn.format(p.t*1000)}</text>`});
+  s+='</g>';
+  // hour axis with sunrise / sunset times
+  const ev=[];for(const e of D.sun)for(const t of[e.rise,e.set])if(t>=P[0].t&&t<=last(P).t)ev.push([xt(t),t]);
+  ev.forEach(([ex,t])=>{s+=`<text x="${ex}" y="16" text-anchor="middle" font-size="${small?11:14}" font-weight="600" fill="#fff">${clock(t,true)}</text>`});
+  const step=pph<40?2:1;
+  P.forEach((p,i)=>{const h=hourOf(p.t,D.tz);
+    if(h===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${TOP}" stroke="#777"/>`;
+    if(h%step===0&&!ev.some(e=>Math.abs(e[0]-x(i))<(small?30:38)))s+=`<text x="${x(i)}" y="18" text-anchor="middle" font-size="${small?11:15}" fill="#bbb">${hourLbl(h)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${TOP+5}" stroke="#666"/>`;
+  });
+  s+=`<path d="${path(P.map((p,i)=>[x(i),ty(p.dew)]))}" fill="none" stroke="#6b3fb0" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+  s+=`<path d="${path(P.map((p,i)=>[x(i),ty(p.temp)]))}" fill="none" stroke="var(--temp)" stroke-width="2.5"/>`;
+  const ls=pph<44?2:1;
+  P.forEach((p,i)=>{if(i%ls)return;s+=`<circle cx="${x(i)}" cy="${ty(p.temp)}" r="3" fill="var(--temp)"/><text x="${x(i)}" y="${ty(p.temp)-9}" text-anchor="middle" font-size="${small?13:17}" font-weight="700" fill="#4a1590" stroke="rgba(255,255,255,.5)" stroke-width="3" paint-order="stroke">${deg(p.temp)}</text>`});
+  hs.setAttribute('width',W);hs.setAttribute('viewBox',`0 0 ${W} ${H}`);hs.innerHTML=s;
+}
+
+// ---------- 10-day strip ----------
+function drawStrip(){
+  const P=D.pts,W=strip.clientWidth,H=strip.clientHeight,small=W<260,nd=D.nd,dw=W/nd;
+  const T=small?16:24,Bt=H-(small?14:22),chH=Bt-T,xu=t=>(t-D.mid0)/86400*dw;
+  const lo=Math.min(...P.map(p=>p.dew)),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo),ty=v=>T+chH*.78-(v-lo)/rg*chH*.5;
+  const edge=fn=>[[0,fn(P[0])],...P.map(p=>[xu(p.t),fn(p)]),[W,fn(last(P))]];
+  const wdF=fm(D.tz,{weekday:'narrow'}),orbR=Math.max(3,Math.min(dw*.08,8)),orbY=T+orbR*2.3;
+  let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath>${cloudGrad('scg',T,T+chH*.7)}</defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
+  for(const e of D.sun)s+=sunSvg(xu(e.noon),orbY,orbR,false);
+  for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2;s+=moonSvg(xu(m),orbY,orbR*.85,moonP(m))}
+  s+=`<path d="${path([[0,T],...edge(p=>T+p.cc/100*chH*.7),[W,T]])}Z" fill="url(#scg)"/>`;
+  s+=`<path d="${path([[0,Bt],...edge(p=>Bt-p.pp/100*chH*.55),[W,Bt]])}Z" fill="var(--rain)" opacity=".72"/>`;
+  const bw=dw/24;P.forEach(p=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.1)*chH*.32;s+=`<rect x="${xu(p.t)-bw/2}" y="${Bt-h}" width="${Math.max(1,bw*.85)}" height="${h}" fill="#3f63a8"/>`}});
+  runs(P,15).forEach(([a,b])=>{const seg=P.slice(a,b+1);let xa=xu(P[a].t)-bw/2,xb=xu(P[b].t)+bw/2;if(xb-xa<dw*.45){const c=(xa+xb)/2;xa=c-dw*.225;xb=c+dw*.225}
+    s+=bow(xa,xb,Bt,chH*.6,Math.max(1,chH*.012),Math.max(...seg.map(p=>p.rb.P)),Math.max(...seg.map(p=>p.rb.D)),'',0,0)});
+  s+=`<path d="${path(edge(p=>ty(p.dew)))}" fill="none" stroke="#6b3fb0" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
+  s+=`<path d="${path(edge(p=>ty(p.temp)))}" fill="none" stroke="var(--temp)" stroke-width="1.6"/>`;
+  for(let d=1;d<nd;d++)s+=`<line x1="${d*dw}" x2="${d*dw}" y1="${T}" y2="${Bt}" stroke="#000" opacity=".22"/>`;
+  s+='</g>';
+  for(let d=0;d<nd;d++){
+    const a=D.mid0+d*86400,ps=P.filter(p=>p.t>=a&&p.t<a+86400);if(!ps.length)continue;
+    const cx=d*dw+dw/2,hiP=ps.reduce((m,p)=>p.temp>m.temp?p:m),loP=ps.reduce((m,p)=>p.temp<m.temp?p:m),sum=ps.reduce((m,p)=>m+p.pr,0),fs=small?10:Math.min(17,dw/3.3);
+    s+=`<text x="${cx}" y="${T-6}" text-anchor="middle" font-size="${small?11:15}" font-weight="700" fill="#ccc">${wdF.format((a+43200)*1000)}</text>`;
+    s+=`<text x="${cx}" y="${ty(hiP.temp)-6}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#4a1590" stroke="rgba(255,255,255,.5)" stroke-width="2.5" paint-order="stroke">${deg(hiP.temp)}</text>`;
+    if(!small)s+=`<text x="${cx}" y="${ty(loP.temp)+fs+4}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#6b3fb0" stroke="rgba(255,255,255,.35)" stroke-width="2" paint-order="stroke">${deg(loP.temp)}</text>`;
+    if(sum>=.01&&dw>=(small?18:30))s+=`<text x="${cx}" y="${H-5}" text-anchor="middle" font-size="${small?9:Math.min(14,dw/3.2)}" fill="var(--rainInk)">${small?inch(sum).replace('″',''):inch(sum)}</text>`;
+  }
+  const vis=(sc.clientWidth-X0)/pph,ww=Math.max(10,vis/24*dw);
+  s+=`<rect id="win" x="${xu(P[0].t+f*3600)-2}" y="${T-2}" width="${ww}" height="${chH+4}" rx="8" fill="rgba(255,255,255,.12)" stroke="#bbb" stroke-width="2.5"/>`;
+  strip.setAttribute('viewBox',`0 0 ${W} ${H}`);strip.innerHTML=s;strip._dw=dw;strip._vis=vis;
+}
+function moveWin(){const w=strip.querySelector('#win');if(w)w.setAttribute('x',(D.pts[0].t+f*3600-D.mid0)/86400*strip._dw-2)}
+
+// ---------- readout ----------
+function readout(){
+  const p=at(f),ms=p.t*1000,mp=moonP(p.t),rb=p.rb;
+  $('temp').textContent=deg(p.temp);$('unit').textContent=U.c?'C':'F';
+  $('cond').textContent=condition(p);
+  $('time').textContent=clock(p.t);
+  const dd=fm(D.tz,{dateStyle:'short'}),today=dd.format(Date.now())===dd.format(ms);
+  $('date').textContent=(today?'Today, ':'')+fm(D.tz,{weekday:'long',month:'short',day:'numeric'}).format(ms);
+  $('feels').textContent=deg(p.app);
+  $('wind').textContent=Math.round(p.ws)+' mph';
+  $('arrow').setAttribute('transform',`rotate(${(p.wd+180)%360})`);
+  $('moon').textContent=moonName(mp);$('moonPct').textContent=Math.round((1-Math.cos(mp*2*Math.PI))/2*100)+'% lit';
+  $('moonIco').innerHTML=moonSvg(0,0,13,mp);
+  $('rbow').textContent=rb.P+'%';$('rbWhy').textContent=rb.why+(rb.D>=5?' · double '+rb.D+'%':'');
+  const tags=[['t-tm',fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true),'t'],['t-cl',Math.round(p.cc)+'% cloudy'],['t-tp',deg(p.temp),'u'],['t-dw',deg(p.dew)+' dew point'],['t-rn',Math.round(p.pp)+'% chance of rain']];
+  if(p.prH>=.005)tags.push(['t-pr',inch(p.prH)+' rain this hour']);
+  if(rb.P>=5)tags.push(['t-rb','Rainbow '+rb.P+'%'+(rb.D>=5?' · double '+rb.D+'%':'')]);
+  $('tags').innerHTML=tags.map(([c,t,a])=>a?`<button type="button" class="tag ${c}" data-a="${a}">${t}</button>`:`<span class="tag ${c}">${t}</span>`).join('');
+  $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);
+}
+
+// ---------- wiring ----------
+function layout(){if(!D)return;drawHourly();sc.scrollLeft=f*pph;drawStrip();readout()}
+function go(fr,smooth){fr=Math.max(0,Math.min(D.pts.length-1,fr));sc.scrollTo({left:fr*pph,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
+function save(){try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}layout()}
+let raf=0;
+sc.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;f=sc.scrollLeft/pph;readout();moveWin()})},{passive:true});
+sc.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(Math.round(f)+(e.key==='ArrowRight'?1:-1),true)}});
+// 10-day strip: drag scrubs continuously, a tap glides to that day
+const stripHour=cx=>{const r=strip.getBoundingClientRect();return(D.mid0+(cx-r.left)/strip._dw*86400-D.pts[0].t)/3600};
+let drag=null;
+strip.addEventListener('pointerdown',e=>{if(!D)return;drag={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}});
+strip.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.moved){if(Math.abs(e.clientX-drag.x)<6)return;if(Math.abs(e.clientY-drag.y)>Math.abs(e.clientX-drag.x)){drag=null;return}drag.moved=true;try{strip.setPointerCapture(drag.id)}catch(err){}}
+  go(stripHour(e.clientX)-strip._vis/2,false)});
+strip.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(d.moved)return;
+  const day=Math.floor(stripHour(e.clientX)*3600/86400+(D.pts[0].t-D.mid0)/86400);go((Math.max(D.mid0+day*86400+6*3600,D.pts[0].t)-D.pts[0].t)/3600,true)});
+strip.addEventListener('pointercancel',()=>{drag=null});
+strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
+$('nowBtn').addEventListener('click',()=>go(fNow,true));
+$('tempBtn').addEventListener('click',()=>{U.c=!U.c;save()});
+$('timeBtn').addEventListener('click',()=>{U.h12=!U.h12;save()});
+$('tags').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='u')U.c=!U.c;else U.h12=!U.h12;save()});
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>layout());ro.observe(chart)}else window.addEventListener('resize',layout);
+
+function start(d){
+  prep(d);fNow=f=Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);
+  $('place').textContent=d.place;
+  $('src').textContent=d.sample?'sample data':'Open-Meteo';
+  $('note').textContent=(d.sample?'Sample forecast. Live Open-Meteo data loads when this page is hosted outside Claude. ':'Forecast: Open-Meteo.com. ')+'Tap the temperature for °F/°C, the time for 12/24-hour. Rainbow odds are an estimate from sun angle, rain chance and cloud gaps.';
+  layout();
+}
+start(sample());
+live().then(start).catch(()=>{});
+}
+</script>
+</body>
+</html>
