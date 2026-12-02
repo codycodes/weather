@@ -149,7 +149,7 @@ button.tag{pointer-events:auto;cursor:pointer}
       <div class="prow"><span>Days shown</span><div class="seg" id="segDays"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="10">10</button></div></div>
       <div class="prow"><span>Temperature</span><div class="seg" id="segUnit"><button type="button" data-v="F">°F</button><button type="button" data-v="C">°C</button></div></div>
       <div class="prow"><span>Clock</span><div class="seg" id="segClock"><button type="button" data-v="24">24h</button><button type="button" data-v="12">12h</button></div></div>
-      <div class="prow"><span>Rainbows</span><div class="seg" id="segRb"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+      <div class="prow"><span>Rainbows</span><div class="seg" id="segRb"><button type="button" data-v="off">Off</button><button type="button" data-v="0">Any</button><button type="button" data-v="25" aria-label="25% or more">25+</button><button type="button" data-v="50" aria-label="50% or more">50+</button><button type="button" data-v="75" aria-label="75% or more">75+</button></div></div>
       <div class="prow"><span>Source</span><div class="seg" id="segSrc"><button type="button" data-v="om">Open-Meteo</button><button type="button" data-v="pw">Pirate</button><button type="button" data-v="ha" aria-label="Home Assistant">HA</button></div></div>
       <div class="keyrow" id="keyRow" hidden>
         <label for="pwKey">Pirate Weather API key</label>
@@ -385,6 +385,7 @@ function cloudFill(id,area,W,y0,y1,tile){ // gradient deck + two scales of textu
   if(t)s+=`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}q)" opacity=".75"/><rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}p)" opacity=".6"/>`;
   return s+`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}e)"/></g>`;
 }
+const rbMin=()=>U.rb===false?Infinity:(U.rbMin||0);
 function spans(P,min,xf,pad,minW,gap){ // rainbow windows as x-ranges; ranges that would touch or overlap become one bow
   const out=[];
   for(const [a,b] of runs(P,min)){let xa=xf(a)-pad,xb=xf(b)+pad;if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
@@ -412,7 +413,7 @@ function drawHourly(){
   s+=`<path d="${rl}L${W} ${B}L0 ${B}Z" fill="var(--rain)" opacity=".72"/><path d="${rl}" fill="none" stroke="#5b7fc0" stroke-width="1.5"/>`;
   P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
   const rbw=Math.max(2,ch*.011);
-  if(U.rb!==false)spans(P,8,x,pph/2,pph*(small?4:3.5),rbw*14).forEach((r,n)=>{
+  if(U.rb!==false)spans(P,Math.max(8,rbMin()),x,pph/2,pph*(small?4:3.5),rbw*14).forEach((r,n)=>{
     s+=bow(r.xa,r.xb,B,ch*.8,rbw,r.P,r.D,`Rainbow ${r.P}%`+(r.D>=5?` · double ${r.D}%`:''),'rbh'+n,small?11:14)});
   P.forEach((p,i)=>{if(hourOf(p.t,D.tz)===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${B}" stroke="#777"/><text x="${x(i)+8}" y="${orbY+orbR*(small?1:2.2)+(small?18:Math.min(48,vw/9))}" font-size="${small?18:Math.min(48,vw/9)}" fill="#000" opacity=".34">${dn.format(p.t*1000)}</text>`});
   s+='</g>';
@@ -448,7 +449,7 @@ function drawStrip(){
   s+=`<path d="${curve(edge(p=>Bt-p.pp/100*chH*.55,2))}L${W} ${Bt}L0 ${Bt}Z" fill="var(--rain)" opacity=".72"/>`;
   const bw=dw/24;P.forEach(p=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.1)*chH*.32;s+=`<rect x="${xu(p.t)-bw/2}" y="${Bt-h}" width="${Math.max(1,bw*.85)}" height="${h}" fill="#3f63a8"/>`}});
   const sbw=Math.max(1,chH*.012);
-  if(U.rb!==false)spans(P,15,i=>xu(P[i].t),bw/2,dw*.45,sbw*14).forEach(r=>{s+=bow(r.xa,r.xb,Bt,chH*.6,sbw,r.P,r.D,'',0,0)});
+  if(U.rb!==false)spans(P,Math.max(15,rbMin()),i=>xu(P[i].t),bw/2,dw*.45,sbw*14).forEach(r=>{s+=bow(r.xa,r.xb,Bt,chH*.6,sbw,r.P,r.D,'',0,0)});
   s+=`<path d="${curve(edge(p=>ty(p.dew),1))}" fill="none" stroke="#6b3fb0" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
   s+=`<path d="${curve(edge(p=>ty(p.temp),1))}" fill="none" stroke="var(--temp)" stroke-width="1.6"/>`;
   for(let d=1;d<nd;d++)s+=`<line x1="${d*dw}" x2="${d*dw}" y1="${T}" y2="${Bt}" stroke="#000" opacity=".22"/>`;
@@ -472,7 +473,7 @@ function moveWin(){const w=strip.querySelector('#win');if(w)w.setAttribute('x',(
 function chips(p){
   const sm=G.small,rb=p.rb,L=[];
   for(const a of (D.alerts||[]))if(p.t>=a.a&&(!a.b||p.t<a.b))L.push(['t-al',a.ev,TOP+2,'al']);
-  if(rb.P>0&&U.rb!==false)L.push(['t-rb',(sm?'Rainbow ':'Rainbow ')+rb.P+'%'+(rb.D>=5?(sm?' · 2×':' · double ')+rb.D+'%':''),TOP+2]);
+  if(rb.P>0&&rb.P>=rbMin())L.push(['t-rb',(sm?'Rainbow ':'Rainbow ')+rb.P+'%'+(rb.D>=5?(sm?' · 2×':' · double ')+rb.D+'%':''),TOP+2]);
   L.push(['t-cl',Math.round(p.cc)+(sm?'% cloud':'% cloudy'),G.cy(p.cc)]);
   L.push(['t-tp',deg(p.temp),G.ty(p.temp),'u']);
   L.push(['t-dw',deg(p.dew)+(sm?' dew':' dew point'),G.ty(p.dew)]);
@@ -535,7 +536,7 @@ strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 const pop=$('pop');let opener=null;
-function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':'on');$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
+function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin||0));$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
 function openPop(e){opener=e.currentTarget;renderAlerts();sync();pop.hidden=false;$('popClose').focus()}
 function closePop(){pop.hidden=true;if(opener)opener.focus()}
 $('info1').addEventListener('click',openPop);$('info2').addEventListener('click',openPop);
@@ -545,7 +546,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)closePo
 $('segDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.days=+b.dataset.v;sync();save()});
 $('segUnit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.c=b.dataset.v==='C';sync();save()});
 $('segClock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.h12=b.dataset.v==='12';sync();save()});
-$('segRb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.rb=b.dataset.v==='on';sync();save()});
+$('segRb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;U.rb=v!=='off';if(U.rb)U.rbMin=+v;sync();save()});
 function setSrc(v,reload){U.src=v;try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}sync();if(reload){closePop();boot()}}
 $('segSrc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v===(U.src||'om'))return;
   if(v==='pw'&&!pwKey()){setSrc('pw',false);$('pwKey').focus();return}if(v==='ha'&&!haCfg()){setSrc('ha',false);$('haUrl').focus();return}setSrc(v,true)});
@@ -569,7 +570,7 @@ function start(d){
   $('mPlace').textContent=d.place+' · '+src;
   $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
   $('load').hidden=true;
-  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; turn them off above.';
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; set a minimum chance or turn them off above.';
   layout();
 }
 function msg(t){$('loadMsg').textContent=t}
