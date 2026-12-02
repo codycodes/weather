@@ -67,6 +67,13 @@ button.tag{pointer-events:auto;cursor:pointer}
 .load button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.load .ray{animation:none}}
+.keyrow{display:grid;gap:6px;font-size:13px}
+.keyrow[hidden]{display:none}
+.keyrow input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid #47434f;background:#0f0e13;color:var(--ink)}
+.keyrow input:focus-visible{outline:2px solid var(--lav);outline-offset:1px}
+.keyrow small{color:var(--mute);font-size:12px;line-height:1.35}
+.keyrow .btns{display:flex;gap:6px;flex-wrap:wrap}
+.keyrow .btns button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;min-height:34px;cursor:pointer}
 .sim{justify-self:start;background:none;border:1px solid #47434f;color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;min-height:34px;cursor:pointer}
 .pop{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:8px}
 .pop[hidden]{display:none}
@@ -133,6 +140,13 @@ button.tag{pointer-events:auto;cursor:pointer}
       <div class="prow"><span>Days shown</span><div class="seg" id="segDays"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="10">10</button></div></div>
       <div class="prow"><span>Temperature</span><div class="seg" id="segUnit"><button type="button" data-v="F">°F</button><button type="button" data-v="C">°C</button></div></div>
       <div class="prow"><span>Clock</span><div class="seg" id="segClock"><button type="button" data-v="24">24h</button><button type="button" data-v="12">12h</button></div></div>
+      <div class="prow"><span>Source</span><div class="seg" id="segSrc"><button type="button" data-v="om">Open-Meteo</button><button type="button" data-v="pw">Pirate</button></div></div>
+      <div class="keyrow" id="keyRow" hidden>
+        <label for="pwKey">Pirate Weather API key</label>
+        <input id="pwKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key">
+        <div class="btns"><button type="button" id="keySave">Save and load</button><button type="button" id="keyClear">Forget key</button></div>
+        <small>Saved only in this browser and sent only to api.pirateweather.net. Get a free key at pirateweather.net. Air quality still comes from Open-Meteo.</small>
+      </div>
       <p id="note"></p>
       <button class="sim" id="simBtn" type="button">Simulate data</button>
       <button class="done" id="popClose" type="button">Done</button>
@@ -210,6 +224,8 @@ function sample(){
   }
   return {pts,tz,lat,lon,sample:true,place:'Seattle, WA'};
 }
+function aqMap(aq){const m=new Map();if(aq&&aq.hourly)aq.hourly.time.forEach((t,i)=>m.set(t,aq.hourly.us_aqi[i]));return m}
+function pwKey(){try{return localStorage.getItem('wx-pw-key')||''}catch(e){return ''}}
 async function live(){
   let lat=47.61,lon=-122.33,here=false;
   msg('Finding your location…');
@@ -219,11 +235,17 @@ async function live(){
     '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10&timeformat=unixtime';
   const aqU='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+'&hourly=us_aqi&timezone=auto&forecast_days=7&timeformat=unixtime';
   const get=async url=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}};
+  const place=here?'Current location':'Seattle, WA',key=pwKey();
   msg('Loading forecast…');
-  const [j,aq]=await Promise.all([get(u),get(aqU).catch(()=>null)]),H=j.hourly;
-  const aqm=new Map();if(aq&&aq.hourly)aq.hourly.time.forEach((t,i)=>aqm.set(t,aq.hourly.us_aqi[i]));
+  if(U.src==='pw'&&key){
+    const pu='https://api.pirateweather.net/forecast/'+encodeURIComponent(key)+'/'+lat.toFixed(4)+','+lon.toFixed(4)+'?units=us&extend=hourly&exclude=minutely,alerts,daily';
+    const [j,aq]=await Promise.all([get(pu).catch(e=>{throw new Error(/40[13]/.test(e.message)?'key':'pw')}),get(aqU).catch(()=>null)]),aqm=aqMap(aq);
+    const pts=j.hourly.data.map(h=>({t:h.time,temp:h.temperature,dew:h.dewPoint,app:h.apparentTemperature,pp:(h.precipProbability||0)*100,pr:h.precipIntensity||0,cc:(h.cloudCover||0)*100,ws:h.windSpeed||0,wd:h.windBearing||0,aqi:aqm.has(h.time)?aqm.get(h.time):null}));
+    return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place,src:'Pirate Weather'};
+  }
+  const [j,aq]=await Promise.all([get(u),get(aqU).catch(()=>null)]),H=j.hourly,aqm=aqMap(aq);
   const pts=H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i],aqi:aqm.has(t)?aqm.get(t):null}));
-  return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place:here?'Current location':'Seattle, WA'};
+  return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place,src:'Open-Meteo'};
 }
 function prep(d){
   D=d;const P=d.all=d.pts;d.mid0=P[0].t-secOfDay(P[0].t,d.tz);d.nd=Math.max(1,Math.round((last(P).t+3600-d.mid0)/86400));
@@ -354,7 +376,7 @@ function drawStrip(){
   const T=small?16:24,Bt=H-(small?14:22),chH=Bt-T,xu=t=>(t-D.mid0)/86400*dw;
   const lo=Math.min(...P.map(p=>p.dew)),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo),ty=v=>T+chH*.78-(v-lo)/rg*chH*.5;
   const edge=(fn,r)=>{const v=soften(P.map(fn),r||0);return[[0,v[0]],...P.map((p,i)=>[xu(p.t),v[i]]),[W,last(v)]]};
-  const wdF=fm(D.tz,{weekday:'narrow'}),orbR=Math.max(3,Math.min(dw*.08,8)),orbY=T+orbR*2.3;
+  const wdN=fm(D.tz,{weekday:'narrow'}),wdS=fm(D.tz,{weekday:'short'}),wdF={format:ms=>wdS.format(ms)==='Thu'?'Th':wdN.format(ms)},orbR=Math.max(3,Math.min(dw*.08,8)),orbY=T+orbR*2.3;
   let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath></defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
   for(const e of D.sun)s+=sunSvg(xu(e.noon),orbY,orbR,false);
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2;s+=moonSvg(xu(m),orbY,orbR*.85,moonP(m))}
@@ -447,7 +469,7 @@ strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 const pop=$('pop');let opener=null;
-function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24)}
+function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src==='pw'?'pw':'om');$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey()}
 function openPop(e){opener=e.currentTarget;sync();pop.hidden=false;$('popClose').focus()}
 function closePop(){pop.hidden=true;if(opener)opener.focus()}
 $('info1').addEventListener('click',openPop);$('info2').addEventListener('click',openPop);
@@ -457,6 +479,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)closePo
 $('segDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.days=+b.dataset.v;sync();save()});
 $('segUnit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.c=b.dataset.v==='C';sync();save()});
 $('segClock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.h12=b.dataset.v==='12';sync();save()});
+function setSrc(v,reload){U.src=v;try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}sync();if(reload){closePop();boot()}}
+$('segSrc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v===(U.src||'om'))return;
+  if(v==='pw'&&!pwKey()){setSrc('pw',false);$('pwKey').focus();return}setSrc(v,true)});
+$('keySave').addEventListener('click',()=>{const k=$('pwKey').value.trim();if(!k){$('pwKey').focus();return}try{localStorage.setItem('wx-pw-key',k)}catch(e){}setSrc('pw',true)});
+$('pwKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('keySave').click()});
+$('keyClear').addEventListener('click',()=>{try{localStorage.removeItem('wx-pw-key')}catch(e){}$('pwKey').value='';setSrc('om',true)});
 $('tempBtn').addEventListener('click',()=>{U.c=!U.c;save()});
 $('timeBtn').addEventListener('click',()=>{U.h12=!U.h12;save()});
 $('mTemp').addEventListener('click',()=>{U.c=!U.c;save()});
@@ -468,17 +496,17 @@ window.addEventListener('resize',layout);
 function start(d){
   prep(d);fNow=f=Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);
   $('place').textContent=d.place;
-  $('src').textContent=d.sample?'simulated':'Open-Meteo';
-  $('mPlace').textContent=d.place+' · '+(d.sample?'simulated':'Open-Meteo');
+  const src=d.sample?'simulated':d.src;$('src').textContent=src;
+  $('mPlace').textContent=d.place+' · '+src;
   $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
   $('load').hidden=true;
-  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast and air quality: Open-Meteo.com. ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud.';
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':d.src==='Pirate Weather'?'Forecast: Pirate Weather (7 days). Air quality: Open-Meteo.com. ':'Forecast and air quality: Open-Meteo.com. ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud.';
   layout();
 }
 function msg(t){$('loadMsg').textContent=t}
 function boot(){
   $('load').hidden=false;$('loadBtns').hidden=true;
-  live().then(start).catch(()=>{msg('Couldn\'t load the forecast. Check your connection, or try simulated data.');$('loadBtns').hidden=false;$('retryBtn').focus()});
+  live().then(start).catch(e=>{msg(e&&e.message==='key'?'Pirate Weather didn\'t accept that API key. Open settings (i) to fix it, or try simulated data.':e&&e.message==='pw'?'Couldn\'t reach Pirate Weather. Try again, switch source in settings, or use simulated data.':'Couldn\'t load the forecast. Check your connection, or try simulated data.');$('loadBtns').hidden=false;$('retryBtn').focus()});
 }
 $('retryBtn').addEventListener('click',boot);
 $('simBtn2').addEventListener('click',()=>start(sample()));
