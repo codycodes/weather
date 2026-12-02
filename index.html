@@ -47,18 +47,21 @@ button.tag{pointer-events:auto;cursor:pointer}
 .t-cl{background:rgba(100,102,108,.8)}.t-tp{background:#5a1fa0}.t-dw{background:rgba(120,70,190,.78)}.t-rn{background:rgba(90,130,200,.88)}.t-pr{background:rgba(50,80,150,.92)}
 .t-rb{background:linear-gradient(90deg,#c8423f,#d98a2b,#c9b52e,#4a9e4f,#3e78bd,#6a4cc0);text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .days{padding:14px 0 4px}
-.strip{display:block;width:100%;height:clamp(120px,28vw,240px);cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.strip{display:block;width:100%;height:clamp(110px,22vw,180px);cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mini{display:none;align-items:center;gap:8px;padding:2px 8px 4px}
+.mini .mt{font-size:32px;font-weight:300;color:var(--lav);line-height:1;letter-spacing:-.5px}
+.mini .mi{display:grid;line-height:1.2;font-size:12px;color:var(--rainInk)}
+.mini .mi b{color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
 .note{font-size:12px;color:var(--mute);padding:8px max(4vw,14px) 0;text-align:center;text-wrap:balance}
 /* Apple Watch and other tiny screens: the chart is the whole screen, the 10-day strip is a scroll below */
 @media (max-width:260px){
   .app{padding:0 0 8px}
   .top{display:none}
-  .chart{height:100vh;height:100dvh;max-height:none;flex:none}
-  .needle{left:10px}
-  .tags{top:30px;left:16px;gap:4px}
-  .tag{font-size:12px;padding:2px 6px}
-  .t-tm{display:block}.t-cl,.t-dw,.t-pr{display:none}
-  .strip{height:104px}
+  .mini{display:flex}
+  .chart{height:calc(100vh - 44px);height:calc(100dvh - 44px);min-height:140px;max-height:none;flex:none}
+  .needle{top:22px}
+  .tags{display:none}
+  .strip{height:96px}
   .note{font-size:10px}
 }
 </style>
@@ -82,6 +85,7 @@ button.tag{pointer-events:auto;cursor:pointer}
       <div><div class="lbl">Rainbow</div><div class="val"><span id="rbow">--</span><small id="rbWhy"></small></div></div>
     </div>
   </header>
+  <div class="mini"><button class="tap mt" id="mTemp" type="button" aria-label="Temperature, tap to switch between Fahrenheit and Celsius">--°</button><div class="mi"><button class="tap" id="mTime" type="button" aria-label="Time, tap to switch between 12 and 24 hour"><b id="mClock">--</b></button><span id="mSub"></span></div></div>
   <div class="chart" id="chart" style="--x0:18px">
     <div class="sc" id="sc" tabindex="0" aria-label="Hourly forecast, scroll sideways or use arrow keys"><svg id="hourly"></svg></div>
     <div class="needle"></div>
@@ -198,6 +202,17 @@ function condition(p){
   return p.day?'Clear':'Clear night';
 }
 const path=pts=>'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
+function curve(raw){ // monotone cubic through the points: smooth, never overshoots the data
+  const q=[];for(const p of raw)if(!q.length||p[0]-q[q.length-1][0]>.01)q.push(p);
+  const n=q.length;if(n<3)return path(q);
+  const m=[],t=[];for(let i=0;i<n-1;i++)m.push((q[i+1][1]-q[i][1])/(q[i+1][0]-q[i][0]));
+  t[0]=m[0];t[n-1]=m[n-2];for(let i=1;i<n-1;i++)t[i]=m[i-1]*m[i]<=0?0:(m[i-1]+m[i])/2;
+  for(let i=0;i<n-1;i++){if(m[i]===0){t[i]=t[i+1]=0;continue}const a=t[i]/m[i],b=t[i+1]/m[i],h=a*a+b*b;if(h>9){const k=3/Math.sqrt(h);t[i]=k*a*m[i];t[i+1]=k*b*m[i]}}
+  let d='M'+q[0][0].toFixed(1)+' '+q[0][1].toFixed(1);
+  for(let i=0;i<n-1;i++){const dx=(q[i+1][0]-q[i][0])/3;d+=`C${(q[i][0]+dx).toFixed(1)} ${(q[i][1]+t[i]*dx).toFixed(1)} ${(q[i+1][0]-dx).toFixed(1)} ${(q[i+1][1]-t[i+1]*dx).toFixed(1)} ${q[i+1][0].toFixed(1)} ${q[i+1][1].toFixed(1)}`}
+  return d;
+}
+function soften(v,r){return v.map((_,i)=>{let s=0,w=0;for(let k=-r;k<=r;k++){const j=Math.max(0,Math.min(v.length-1,i+k)),g=r+1-Math.abs(k);s+=v[j]*g;w+=g}return s/w})}
 function sky(x,y0,h,W,id){ // night ground with feathered daylight between each sunrise and sunset
   let s=`<linearGradient id="${id}a"><stop offset="0" stop-color="var(--day)" stop-opacity="0"/><stop offset="1" stop-color="var(--day)"/></linearGradient><linearGradient id="${id}b"><stop offset="0" stop-color="var(--day)"/><stop offset="1" stop-color="var(--day)" stop-opacity="0"/></linearGradient><rect x="0" y="${y0}" width="${W}" height="${h}" fill="var(--night)"/>`;
   const fw=Math.max(4,x(3600)-x(0));
@@ -228,14 +243,15 @@ function drawHourly(){
   pph=Math.max(small?32:36,Math.min(64,vw/11));
   const W=X0+(P.length-1)*pph+vw,B=H,ch=B-TOP,x=i=>X0+i*pph,xt=t=>X0+(t-P[0].t)/3600*pph;
   const lo=Math.min(...P.map(p=>Math.min(p.temp,p.dew))),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo);
-  const ty=v=>TOP+ch*(small?.62:.66)-(v-lo)/rg*ch*.3,cy=v=>TOP+v/100*ch*.72,ry=v=>B-v/100*ch*.62;
+  const ty=v=>TOP+ch*(small?.62:.66)-(v-lo)/rg*ch*.3,cy=v=>TOP+v/100*ch,ry=v=>B-v/100*ch*.62;
   const dn=fm(D.tz,{weekday:'long'}),orbR=Math.max(8,Math.min(ch*.07,28)),orbY=TOP+orbR*2.4;
-  let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath>${cloudGrad('hcg',TOP,TOP+ch*.72)}</defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
+  let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath>${cloudGrad('hcg',TOP,B)}</defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
   for(const e of D.sun){const sx=xt(e.noon);if(sx>-200&&sx<W+200)s+=sunSvg(sx,orbY,orbR,true)}
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2,mx=xt(m);if(mx>-50&&mx<W+50)s+=moonSvg(mx,orbY,orbR*.8,moonP(m))}
   const cl=[[0,cy(P[0].cc)],...P.map((p,i)=>[x(i),cy(p.cc)]),[W,cy(last(P).cc)]];
-  s+=`<path d="${path([[0,TOP],...cl,[W,TOP]])}Z" fill="url(#hcg)"/><path d="${path(cl)}" fill="none" stroke="#6d7076" stroke-width="1.5" opacity=".8"/>`;
-  s+=`<path d="${path([[0,B],[0,ry(P[0].pp)],...P.map((p,i)=>[x(i),ry(p.pp)]),[W,ry(last(P).pp)],[W,B]])}Z" fill="var(--rain)" opacity=".72" stroke="#5b7fc0" stroke-width="1.5"/>`;
+  const cc=curve(cl),rl=curve([[0,ry(P[0].pp)],...P.map((p,i)=>[x(i),ry(p.pp)]),[W,ry(last(P).pp)]]);
+  s+=`<path d="${cc}L${W} ${TOP}L0 ${TOP}Z" fill="url(#hcg)"/><path d="${cc}" fill="none" stroke="#6d7076" stroke-width="1.5" opacity=".8"/>`;
+  s+=`<path d="${rl}L${W} ${B}L0 ${B}Z" fill="var(--rain)" opacity=".72"/><path d="${rl}" fill="none" stroke="#5b7fc0" stroke-width="1.5"/>`;
   P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
   runs(P,8).forEach(([a,b],n)=>{let xa=x(a)-pph/2,xb=x(b)+pph/2;const minW=pph*(small?4:3.5);if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
     const seg=P.slice(a,b+1),mP=Math.max(...seg.map(p=>p.rb.P)),mD=Math.max(...seg.map(p=>p.rb.D));
@@ -251,8 +267,8 @@ function drawHourly(){
     if(h===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${TOP}" stroke="#777"/>`;
     if(h%step===0&&!ev.some(e=>Math.abs(e[0]-x(i))<(small?30:38)))s+=`<text x="${x(i)}" y="18" text-anchor="middle" font-size="${small?11:15}" fill="#bbb">${hourLbl(h)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${TOP+5}" stroke="#666"/>`;
   });
-  s+=`<path d="${path(P.map((p,i)=>[x(i),ty(p.dew)]))}" fill="none" stroke="#6b3fb0" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
-  s+=`<path d="${path(P.map((p,i)=>[x(i),ty(p.temp)]))}" fill="none" stroke="var(--temp)" stroke-width="2.5"/>`;
+  s+=`<path d="${curve(P.map((p,i)=>[x(i),ty(p.dew)]))}" fill="none" stroke="#6b3fb0" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+  s+=`<path d="${curve(P.map((p,i)=>[x(i),ty(p.temp)]))}" fill="none" stroke="var(--temp)" stroke-width="2.5"/>`;
   const ls=pph<44?2:1;
   P.forEach((p,i)=>{if(i%ls)return;s+=`<circle cx="${x(i)}" cy="${ty(p.temp)}" r="3" fill="var(--temp)"/><text x="${x(i)}" y="${ty(p.temp)-9}" text-anchor="middle" font-size="${small?13:17}" font-weight="700" fill="#4a1590" stroke="rgba(255,255,255,.5)" stroke-width="3" paint-order="stroke">${deg(p.temp)}</text>`});
   hs.setAttribute('width',W);hs.setAttribute('viewBox',`0 0 ${W} ${H}`);hs.innerHTML=s;
@@ -263,18 +279,18 @@ function drawStrip(){
   const P=D.pts,W=strip.clientWidth,H=strip.clientHeight,small=W<260,nd=D.nd,dw=W/nd;
   const T=small?16:24,Bt=H-(small?14:22),chH=Bt-T,xu=t=>(t-D.mid0)/86400*dw;
   const lo=Math.min(...P.map(p=>p.dew)),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo),ty=v=>T+chH*.78-(v-lo)/rg*chH*.5;
-  const edge=fn=>[[0,fn(P[0])],...P.map(p=>[xu(p.t),fn(p)]),[W,fn(last(P))]];
+  const edge=(fn,r)=>{const v=soften(P.map(fn),r||0);return[[0,v[0]],...P.map((p,i)=>[xu(p.t),v[i]]),[W,last(v)]]};
   const wdF=fm(D.tz,{weekday:'narrow'}),orbR=Math.max(3,Math.min(dw*.08,8)),orbY=T+orbR*2.3;
-  let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath>${cloudGrad('scg',T,T+chH*.7)}</defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
+  let s=`<defs><clipPath id="sclip"><rect x="0" y="${T}" width="${W}" height="${chH}"/></clipPath>${cloudGrad('scg',T,Bt)}</defs><g clip-path="url(#sclip)">`+sky(xu,T,chH,W,'s');
   for(const e of D.sun)s+=sunSvg(xu(e.noon),orbY,orbR,false);
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2;s+=moonSvg(xu(m),orbY,orbR*.85,moonP(m))}
-  s+=`<path d="${path([[0,T],...edge(p=>T+p.cc/100*chH*.7),[W,T]])}Z" fill="url(#scg)"/>`;
-  s+=`<path d="${path([[0,Bt],...edge(p=>Bt-p.pp/100*chH*.55),[W,Bt]])}Z" fill="var(--rain)" opacity=".72"/>`;
+  s+=`<path d="${curve(edge(p=>T+p.cc/100*chH,2))}L${W} ${T}L0 ${T}Z" fill="url(#scg)"/>`;
+  s+=`<path d="${curve(edge(p=>Bt-p.pp/100*chH*.55,2))}L${W} ${Bt}L0 ${Bt}Z" fill="var(--rain)" opacity=".72"/>`;
   const bw=dw/24;P.forEach(p=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.1)*chH*.32;s+=`<rect x="${xu(p.t)-bw/2}" y="${Bt-h}" width="${Math.max(1,bw*.85)}" height="${h}" fill="#3f63a8"/>`}});
   runs(P,15).forEach(([a,b])=>{const seg=P.slice(a,b+1);let xa=xu(P[a].t)-bw/2,xb=xu(P[b].t)+bw/2;if(xb-xa<dw*.45){const c=(xa+xb)/2;xa=c-dw*.225;xb=c+dw*.225}
     s+=bow(xa,xb,Bt,chH*.6,Math.max(1,chH*.012),Math.max(...seg.map(p=>p.rb.P)),Math.max(...seg.map(p=>p.rb.D)),'',0,0)});
-  s+=`<path d="${path(edge(p=>ty(p.dew)))}" fill="none" stroke="#6b3fb0" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
-  s+=`<path d="${path(edge(p=>ty(p.temp)))}" fill="none" stroke="var(--temp)" stroke-width="1.6"/>`;
+  s+=`<path d="${curve(edge(p=>ty(p.dew),1))}" fill="none" stroke="#6b3fb0" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
+  s+=`<path d="${curve(edge(p=>ty(p.temp),1))}" fill="none" stroke="var(--temp)" stroke-width="1.6"/>`;
   for(let d=1;d<nd;d++)s+=`<line x1="${d*dw}" x2="${d*dw}" y1="${T}" y2="${Bt}" stroke="#000" opacity=".22"/>`;
   s+='</g>';
   for(let d=0;d<nd;d++){
@@ -310,6 +326,8 @@ function readout(){
   if(rb.P>=5)tags.push(['t-rb','Rainbow '+rb.P+'%'+(rb.D>=5?' · double '+rb.D+'%':'')]);
   $('tags').innerHTML=tags.map(([c,t,a])=>a?`<button type="button" class="tag ${c}" data-a="${a}">${t}</button>`:`<span class="tag ${c}">${t}</span>`).join('');
   $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);
+  $('mTemp').textContent=deg(p.temp);$('mClock').textContent=fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true);
+  const pp=Math.round(p.pp)+'% rain';$('mSub').textContent=rb.P>=5?pp+' · rainbow '+rb.P+'%':p.pp>=15?Math.round(p.pp)+'% chance of rain':condition(p)+' · '+pp;
 }
 
 // ---------- wiring ----------
@@ -333,6 +351,8 @@ strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 $('tempBtn').addEventListener('click',()=>{U.c=!U.c;save()});
 $('timeBtn').addEventListener('click',()=>{U.h12=!U.h12;save()});
+$('mTemp').addEventListener('click',()=>{U.c=!U.c;save()});
+$('mTime').addEventListener('click',()=>{U.h12=!U.h12;save()});
 $('tags').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='u')U.c=!U.c;else U.h12=!U.h12;save()});
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>layout());ro.observe(chart)}else window.addEventListener('resize',layout);
 
