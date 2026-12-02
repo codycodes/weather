@@ -67,6 +67,14 @@ button.tag{pointer-events:auto;cursor:pointer}
 .load button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;min-height:40px;cursor:pointer}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.load .ray{animation:none}}
+.t-al{background:#ff8a1f;color:#1d1000;text-shadow:none}
+.alerts{display:grid;gap:6px}
+.alerts:empty{display:none}
+.alerts details{background:#33210d;border-radius:10px;padding:8px 10px}
+.alerts summary{color:#ffb46b;font-weight:700;font-size:14px;cursor:pointer}
+.alerts summary small{display:block;font-weight:400;color:#e8c9a6;font-size:12px}
+.alerts p{margin:6px 0 0;font-size:12px;line-height:1.4;color:#eee;white-space:pre-line;max-height:40vh;overflow:auto}
+.keyrow code{font-size:11px;background:#0f0e13;border-radius:6px;padding:6px 8px;white-space:pre;overflow-x:auto;color:var(--ink)}
 .keyrow{display:grid;gap:6px;font-size:13px}
 .keyrow[hidden]{display:none}
 .keyrow input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid #47434f;background:#0f0e13;color:var(--ink)}
@@ -75,7 +83,7 @@ button.tag{pointer-events:auto;cursor:pointer}
 .keyrow .btns{display:flex;gap:6px;flex-wrap:wrap}
 .keyrow .btns button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;min-height:34px;cursor:pointer}
 .sim{justify-self:start;background:none;border:1px solid #47434f;color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;min-height:34px;cursor:pointer}
-.pop{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:8px}
+.pop{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:8px}
 .pop[hidden]{display:none}
 .pin{background:#1b1922;border-radius:16px;padding:16px;width:100%;max-width:360px;max-height:100%;overflow:auto;display:grid;gap:12px}
 .prow{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:14px}
@@ -133,19 +141,32 @@ button.tag{pointer-events:auto;cursor:pointer}
   <div class="load" id="load" role="status" aria-live="polite">
     <svg viewBox="0 0 72 72" aria-hidden="true"><g class="ray"><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(0 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(45 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(90 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(135 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(180 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(225 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(270 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(315 36 36)"/></g><circle cx="36" cy="36" r="13" fill="#f5dc68"/><path d="M22 52a10 10 0 0 1 9-10 13 13 0 0 1 24 3 8 8 0 0 1-1 16H25a8 8 0 0 1-3-9Z" fill="#8e9096"/></svg>
     <p id="loadMsg">Loading forecast…</p>
-    <div class="btns" id="loadBtns" hidden><button type="button" id="retryBtn">Try again</button><button type="button" id="simBtn2">Simulate data</button></div>
+    <div class="btns" id="loadBtns" hidden><button type="button" id="retryBtn">Try again</button><button type="button" id="simBtn2">Simulate data</button><button type="button" id="setBtn">Settings</button></div>
   </div>
   <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-label="Settings and info">
     <div class="pin">
+      <div class="alerts" id="alertsBox"></div>
       <div class="prow"><span>Days shown</span><div class="seg" id="segDays"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="10">10</button></div></div>
       <div class="prow"><span>Temperature</span><div class="seg" id="segUnit"><button type="button" data-v="F">°F</button><button type="button" data-v="C">°C</button></div></div>
       <div class="prow"><span>Clock</span><div class="seg" id="segClock"><button type="button" data-v="24">24h</button><button type="button" data-v="12">12h</button></div></div>
-      <div class="prow"><span>Source</span><div class="seg" id="segSrc"><button type="button" data-v="om">Open-Meteo</button><button type="button" data-v="pw">Pirate</button></div></div>
+      <div class="prow"><span>Rainbows</span><div class="seg" id="segRb"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+      <div class="prow"><span>Source</span><div class="seg" id="segSrc"><button type="button" data-v="om">Open-Meteo</button><button type="button" data-v="pw">Pirate</button><button type="button" data-v="ha" aria-label="Home Assistant">HA</button></div></div>
       <div class="keyrow" id="keyRow" hidden>
         <label for="pwKey">Pirate Weather API key</label>
         <input id="pwKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key">
         <div class="btns"><button type="button" id="keySave">Save and load</button><button type="button" id="keyClear">Forget key</button></div>
         <small>Saved only in this browser and sent only to api.pirateweather.net. Get a free key at pirateweather.net. Air quality still comes from Open-Meteo.</small>
+      </div>
+      <div class="keyrow" id="haRow" hidden>
+        <label for="haUrl">Home Assistant URL</label>
+        <input id="haUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://homeassistant.example.com">
+        <label for="haTok">Long-lived access token</label>
+        <input id="haTok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="From your HA profile, Security tab">
+        <label for="haEnt">Weather entity</label>
+        <input id="haEnt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="weather.home">
+        <div class="btns"><button type="button" id="haSave">Save and load</button><button type="button" id="haClear">Forget</button></div>
+        <small>Saved only in this browser. HA must be reachable over https and allow this site in configuration.yaml, then restart HA:</small>
+        <code id="haYaml"></code>
       </div>
       <p id="note"></p>
       <button class="sim" id="simBtn" type="button">Simulate data</button>
@@ -222,30 +243,65 @@ function sample(){
     const pr=pp>30?Math.round((pp-30)/70*.07*(.3+1.4*r())*(1+Math.sin(i/9+ph[6]))*100)/100:0;
     pts.push({t,temp,dew:temp-2-(100-cc)/18,app:temp-ws*.4,pp,pr,cc,ws,wd:(200+50*Math.sin(i/30+ph[5])+360)%360,aqi:i<168?Math.round(38+22*Math.sin(i/17+ph[7])-pp/8):null});
   }
-  return {pts,tz,lat,lon,sample:true,place:'Seattle, WA'};
+  const alerts=[{ev:'Wind Advisory',sev:'Moderate',a:t0+34*3600,b:t0+46*3600,head:'Wind Advisory (simulated) for the Seattle area',desc:'South winds 20 to 30 mph with gusts up to 50 mph. Gusty winds could blow around unsecured objects. Tree limbs could be blown down and a few power outages may result.',inst:'Use extra caution when driving, especially if operating a high profile vehicle. Secure outdoor objects.'}];
+  return {pts,tz,lat,lon,sample:true,place:'Seattle, WA',alerts};
 }
 function aqMap(aq){const m=new Map();if(aq&&aq.hourly)aq.hourly.time.forEach((t,i)=>m.set(t,aq.hourly.us_aqi[i]));return m}
 function pwKey(){try{return localStorage.getItem('wx-pw-key')||''}catch(e){return ''}}
+async function nws(lat,lon,get){ // active National Weather Service alerts for the point (US only; empty elsewhere)
+  try{
+    const j=await get('https://api.weather.gov/alerts/active?point='+lat.toFixed(4)+','+lon.toFixed(4),{headers:{Accept:'application/geo+json'}});
+    const seen=new Set();
+    return (j.features||[]).map(f=>{const p=f.properties||{};return{ev:p.event||'Alert',head:p.headline||'',sev:p.severity||'',a:Date.parse(p.onset||p.effective)/1000,b:Date.parse(p.ends||p.expires)/1000||null,desc:p.description||'',inst:p.instruction||''}})
+      .filter(a=>a.a&&!seen.has(a.ev+a.a)&&seen.add(a.ev+a.a)).sort((x,y)=>x.a-y.a);
+  }catch(e){return[]}
+}
+function haCfg(){try{const c=JSON.parse(localStorage.getItem('wx-ha')||'null');return c&&c.url&&c.token&&c.entity?c:null}catch(e){return null}}
+const HA_CLOUD={sunny:0,'clear-night':0,partlycloudy:50,cloudy:100,fog:100,rainy:90,pouring:100,snowy:95,'snowy-rainy':95,lightning:85,'lightning-rainy':95,hail:95,windy:30,'windy-variant':70,exceptional:80};
+function haPts(fc,at){ // Home Assistant hourly forecast -> chart points in °F, inches, mph
+  const tu=at.temperature_unit||'°F',pu=at.precipitation_unit||'in',wu=at.wind_speed_unit||'mph';
+  const F=v=>v==null?null:(/C/.test(tu)?v*9/5+32:v),IN=v=>!v?0:(pu==='mm'?v/25.4:pu==='cm'?v/2.54:v);
+  const MPH=v=>!v?0:(wu==='km/h'?v/1.609:wu==='m/s'?v*2.237:wu==='kn'?v*1.151:v);
+  return fc.map(h=>{const temp=F(h.temperature);let dew=F(h.dew_point);
+    if(dew==null&&h.humidity!=null&&temp!=null){const c=(temp-32)*5/9,a=Math.log(Math.max(1,h.humidity)/100)+17.62*c/(243.12+c);dew=243.12*a/(17.62-a)*9/5+32}
+    return{t:Math.round(Date.parse(h.datetime)/1000),temp,dew:dew==null?temp:dew,app:F(h.apparent_temperature)??temp,pp:h.precipitation_probability||0,pr:IN(h.precipitation),
+      cc:h.cloud_coverage!=null?h.cloud_coverage:(HA_CLOUD[h.condition]??60),ws:MPH(h.wind_speed),wd:h.wind_bearing||0}}).filter(p=>p.temp!=null&&p.t);
+}
 async function live(){
-  let lat=47.61,lon=-122.33,here=false;
-  msg('Finding your location…');
-  try{const p=await new Promise((ok,no)=>{navigator.geolocation.getCurrentPosition(ok,no,{timeout:4000,maximumAge:6e5});setTimeout(no,4500)});lat=p.coords.latitude;lon=p.coords.longitude;here=true}catch(e){}
-  const u='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+
-    '&hourly=temperature_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m'+
-    '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10&timeformat=unixtime';
-  const aqU='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+'&hourly=us_aqi&timezone=auto&forecast_days=7&timeformat=unixtime';
-  const get=async url=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}};
-  const place=here?'Current location':'Seattle, WA',key=pwKey();
-  msg('Loading forecast…');
-  if(U.src==='pw'&&key){
-    const pu='https://api.pirateweather.net/forecast/'+encodeURIComponent(key)+'/'+lat.toFixed(4)+','+lon.toFixed(4)+'?units=us&extend=hourly&exclude=minutely,alerts,daily';
-    const [j,aq]=await Promise.all([get(pu).catch(e=>{throw new Error(/40[13]/.test(e.message)?'key':'pw')}),get(aqU).catch(()=>null)]),aqm=aqMap(aq);
-    const pts=j.hourly.data.map(h=>({t:h.time,temp:h.temperature,dew:h.dewPoint,app:h.apparentTemperature,pp:(h.precipProbability||0)*100,pr:h.precipIntensity||0,cc:(h.cloudCover||0)*100,ws:h.windSpeed||0,wd:h.windBearing||0,aqi:aqm.has(h.time)?aqm.get(h.time):null}));
-    return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place,src:'Pirate Weather'};
+  const get=async(url,opt)=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),12000);try{const r=await fetch(url,Object.assign({signal:ac.signal},opt||{}));if(!r.ok){const e=new Error(String(r.status));e.status=r.status;throw e}return await r.json()}finally{clearTimeout(tm)}};
+  const src=U.src||'om',key=pwKey(),ha=haCfg();let lat=47.61,lon=-122.33,d;
+  if(src==='ha'&&ha){
+    msg('Connecting to Home Assistant…');
+    const base=ha.url.replace(/\/+$/,''),H={Authorization:'Bearer '+ha.token,'Content-Type':'application/json'};
+    const wrap=e=>{throw new Error(e&&e.status===401?'hakey':e&&(e.status===404||e.status===400)?'haent':'ha')};
+    const [cfg,st]=await Promise.all([get(base+'/api/config',{headers:H}),get(base+'/api/states/'+encodeURIComponent(ha.entity),{headers:H})]).catch(wrap);
+    msg('Loading forecast…');
+    const res=await get(base+'/api/services/weather/get_forecasts?return_response',{method:'POST',headers:H,body:JSON.stringify({entity_id:ha.entity,type:'hourly'})}).catch(wrap);
+    const fc=((res.service_response||{})[ha.entity]||{}).forecast||[];if(!fc.length)throw new Error('haent');
+    lat=cfg.latitude;lon=cfg.longitude;
+    d={pts:haPts(fc,st.attributes||{}),tz:cfg.time_zone,lat,lon,place:cfg.location_name||'Home',src:'Home Assistant'};
+  }else{
+    let here=false;msg('Finding your location…');
+    try{const p=await new Promise((ok,no)=>{navigator.geolocation.getCurrentPosition(ok,no,{timeout:4000,maximumAge:6e5});setTimeout(no,4500)});lat=p.coords.latitude;lon=p.coords.longitude;here=true}catch(e){}
+    const place=here?'Current location':'Seattle, WA';msg('Loading forecast…');
+    if(src==='pw'&&key){
+      const pu='https://api.pirateweather.net/forecast/'+encodeURIComponent(key)+'/'+lat.toFixed(4)+','+lon.toFixed(4)+'?units=us&extend=hourly&exclude=minutely,alerts,daily';
+      const j=await get(pu).catch(e=>{throw new Error(e&&(e.status===401||e.status===403)?'key':'pw')});
+      d={pts:j.hourly.data.map(h=>({t:h.time,temp:h.temperature,dew:h.dewPoint,app:h.apparentTemperature,pp:(h.precipProbability||0)*100,pr:h.precipIntensity||0,cc:(h.cloudCover||0)*100,ws:h.windSpeed||0,wd:h.windBearing||0})),tz:j.timezone,lat:j.latitude,lon:j.longitude,place,src:'Pirate Weather'};
+    }else{
+      const u='https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(3)+'&longitude='+lon.toFixed(3)+
+        '&hourly=temperature_2m,dew_point_2m,apparent_temperature,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m'+
+        '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10&timeformat=unixtime';
+      const j=await get(u),H=j.hourly;
+      d={pts:H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i]})),tz:j.timezone,lat:j.latitude,lon:j.longitude,place,src:'Open-Meteo'};
+    }
   }
-  const [j,aq]=await Promise.all([get(u),get(aqU).catch(()=>null)]),H=j.hourly,aqm=aqMap(aq);
-  const pts=H.time.map((t,i)=>({t,temp:H.temperature_2m[i],dew:H.dew_point_2m[i],app:H.apparent_temperature[i],pp:H.precipitation_probability[i]||0,pr:H.precipitation[i]||0,cc:H.cloud_cover[i],ws:H.wind_speed_10m[i],wd:H.wind_direction_10m[i],aqi:aqm.has(t)?aqm.get(t):null}));
-  return {pts,tz:j.timezone,lat:j.latitude,lon:j.longitude,sample:false,place,src:'Open-Meteo'};
+  if(!d.pts.length)throw new Error('empty');
+  msg('Checking air quality and alerts…');
+  const aqU='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+d.lat.toFixed(3)+'&longitude='+d.lon.toFixed(3)+'&hourly=us_aqi&timezone=auto&forecast_days=7&timeformat=unixtime';
+  const [aq,al]=await Promise.all([get(aqU).catch(()=>null),nws(d.lat,d.lon,get)]),m=aqMap(aq);
+  for(const p of d.pts){const k=Math.round(p.t/3600)*3600;p.aqi=m.has(k)?m.get(k):null}
+  d.alerts=al;d.sample=false;return d;
 }
 function prep(d){
   D=d;const P=d.all=d.pts;d.mid0=P[0].t-secOfDay(P[0].t,d.tz);d.nd=Math.max(1,Math.round((last(P).t+3600-d.mid0)/86400));
@@ -329,6 +385,13 @@ function cloudFill(id,area,W,y0,y1,tile){ // gradient deck + two scales of textu
   if(t)s+=`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}q)" opacity=".75"/><rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}p)" opacity=".6"/>`;
   return s+`<rect x="0" y="${y0}" width="${W}" height="${y1-y0}" fill="url(#${id}e)"/></g>`;
 }
+function spans(P,min,xf,pad,minW,gap){ // rainbow windows as x-ranges; ranges that would touch or overlap become one bow
+  const out=[];
+  for(const [a,b] of runs(P,min)){let xa=xf(a)-pad,xb=xf(b)+pad;if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
+    const seg=P.slice(a,b+1),o={xa,xb,P:Math.max(...seg.map(p=>p.rb.P)),D:Math.max(...seg.map(p=>p.rb.D))},l=out[out.length-1];
+    if(l&&o.xa<=l.xb+gap){l.xb=Math.max(l.xb,o.xb);l.P=Math.max(l.P,o.P);l.D=Math.max(l.D,o.D)}else out.push(o)}
+  return out;
+}
 function runs(P,min){const out=[];let a=-1;P.forEach((p,i)=>{if(p.rb.P>=min){if(a<0)a=i}else if(a>=0){out.push([a,i-1]);a=-1}});if(a>=0)out.push([a,P.length-1]);return out}
 
 // ---------- hourly chart ----------
@@ -348,15 +411,16 @@ function drawHourly(){
   s+=cloudFill('hk',`${cc}L${W} ${TOP}L0 ${TOP}Z`,W,TOP,B,small?150:220)+`<path d="${cc}" fill="none" stroke="#5d6067" stroke-width="1" opacity=".5"/>`;
   s+=`<path d="${rl}L${W} ${B}L0 ${B}Z" fill="var(--rain)" opacity=".72"/><path d="${rl}" fill="none" stroke="#5b7fc0" stroke-width="1.5"/>`;
   P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
-  runs(P,8).forEach(([a,b],n)=>{let xa=x(a)-pph/2,xb=x(b)+pph/2;const minW=pph*(small?4:3.5);if(xb-xa<minW){const c=(xa+xb)/2;xa=c-minW/2;xb=c+minW/2}
-    const seg=P.slice(a,b+1),mP=Math.max(...seg.map(p=>p.rb.P)),mD=Math.max(...seg.map(p=>p.rb.D));
-    s+=bow(xa,xb,B,ch*.8,Math.max(2,ch*.011),mP,mD,`Rainbow ${mP}%`+(mD>=5?` · double ${mD}%`:''),'rbh'+n,small?11:14)});
+  const rbw=Math.max(2,ch*.011);
+  if(U.rb!==false)spans(P,8,x,pph/2,pph*(small?4:3.5),rbw*14).forEach((r,n)=>{
+    s+=bow(r.xa,r.xb,B,ch*.8,rbw,r.P,r.D,`Rainbow ${r.P}%`+(r.D>=5?` · double ${r.D}%`:''),'rbh'+n,small?11:14)});
   P.forEach((p,i)=>{if(hourOf(p.t,D.tz)===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${B}" stroke="#777"/><text x="${x(i)+8}" y="${orbY+orbR*(small?1:2.2)+(small?18:Math.min(48,vw/9))}" font-size="${small?18:Math.min(48,vw/9)}" fill="#000" opacity=".34">${dn.format(p.t*1000)}</text>`});
   s+='</g>';
   // hour axis with sunrise / sunset times
   const ev=[];for(const e of D.sun)for(const t of[e.rise,e.set])if(t>=P[0].t&&t<=last(P).t)ev.push([xt(t),t]);
   ev.forEach(([ex,t])=>{const r=small?3.5:5;s+=`<text x="${ex}" y="${small?10:12}" text-anchor="middle" font-size="${small?10:13}" font-weight="700" fill="#fff">${clock(t,true)}</text><path d="M${ex-r} ${TOP}a${r} ${r} 0 0 1 ${2*r} 0Z" fill="#f5dc68"/>`;
     for(let k=0;k<5;k++){const a=Math.PI*(1+(k+.5)/5),r1=r+1.5,r2=r+(small?3.5:5);s+=`<line x1="${ex+r1*Math.cos(a)}" y1="${TOP+r1*Math.sin(a)}" x2="${ex+r2*Math.cos(a)}" y2="${TOP+r2*Math.sin(a)}" stroke="#f5dc68" stroke-width="1.4" stroke-linecap="round"/>`}});
+  for(const a of (D.alerts||[])){const xa=Math.max(0,xt(a.a)),xb=Math.min(W,a.b?xt(a.b):W);if(xb>xa)s+=`<rect x="${xa}" y="0" width="${xb-xa}" height="4" rx="2" fill="#ff8a1f"/><line x1="${xa}" x2="${xa}" y1="0" y2="${TOP}" stroke="#ff8a1f" stroke-width="1" opacity=".6"/>`}
   const step=pph<40?2:1;
   P.forEach((p,i)=>{const h=hourOf(p.t,D.tz);
     if(h===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${TOP}" stroke="#777"/>`;
@@ -383,8 +447,8 @@ function drawStrip(){
   s+=cloudFill('sk',`${curve(edge(p=>T+p.cc/100*chH,2))}L${W} ${T}L0 ${T}Z`,W,T,Bt,small?60:90);
   s+=`<path d="${curve(edge(p=>Bt-p.pp/100*chH*.55,2))}L${W} ${Bt}L0 ${Bt}Z" fill="var(--rain)" opacity=".72"/>`;
   const bw=dw/24;P.forEach(p=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.1)*chH*.32;s+=`<rect x="${xu(p.t)-bw/2}" y="${Bt-h}" width="${Math.max(1,bw*.85)}" height="${h}" fill="#3f63a8"/>`}});
-  runs(P,15).forEach(([a,b])=>{const seg=P.slice(a,b+1);let xa=xu(P[a].t)-bw/2,xb=xu(P[b].t)+bw/2;if(xb-xa<dw*.45){const c=(xa+xb)/2;xa=c-dw*.225;xb=c+dw*.225}
-    s+=bow(xa,xb,Bt,chH*.6,Math.max(1,chH*.012),Math.max(...seg.map(p=>p.rb.P)),Math.max(...seg.map(p=>p.rb.D)),'',0,0)});
+  const sbw=Math.max(1,chH*.012);
+  if(U.rb!==false)spans(P,15,i=>xu(P[i].t),bw/2,dw*.45,sbw*14).forEach(r=>{s+=bow(r.xa,r.xb,Bt,chH*.6,sbw,r.P,r.D,'',0,0)});
   s+=`<path d="${curve(edge(p=>ty(p.dew),1))}" fill="none" stroke="#6b3fb0" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
   s+=`<path d="${curve(edge(p=>ty(p.temp),1))}" fill="none" stroke="var(--temp)" stroke-width="1.6"/>`;
   for(let d=1;d<nd;d++)s+=`<line x1="${d*dw}" x2="${d*dw}" y1="${T}" y2="${Bt}" stroke="#000" opacity=".22"/>`;
@@ -399,6 +463,7 @@ function drawStrip(){
   }
   const vis=(sc.clientWidth-X0)/pph,ww=Math.max(10,vis/24*dw);
   s+=`<rect id="win" x="${xu(P[0].t+f*3600)-2}" y="${T-2}" width="${ww}" height="${chH+4}" rx="8" fill="rgba(255,255,255,.12)" stroke="#bbb" stroke-width="2.5"/>`;
+  for(const a of (D.alerts||[])){const xa=Math.max(0,xu(a.a)),xb=Math.min(W,a.b?xu(a.b):W);if(xb>xa)s+=`<rect x="${xa}" y="0" width="${xb-xa}" height="3" rx="1.5" fill="#ff8a1f"/>`}
   strip.setAttribute('viewBox',`0 0 ${W} ${H}`);strip.innerHTML=s;strip._dw=dw;strip._vis=vis;
 }
 function moveWin(){const w=strip.querySelector('#win');if(w)w.setAttribute('x',(D.pts[0].t+f*3600-D.mid0)/86400*strip._dw-2)}
@@ -406,7 +471,8 @@ function moveWin(){const w=strip.querySelector('#win');if(w)w.setAttribute('x',(
 // ---------- chips: each sits just above its own line at the needle ----------
 function chips(p){
   const sm=G.small,rb=p.rb,L=[];
-  if(rb.P>0)L.push(['t-rb',(sm?'Rainbow ':'Rainbow ')+rb.P+'%'+(rb.D>=5?(sm?' · 2×':' · double ')+rb.D+'%':''),TOP+2]);
+  for(const a of (D.alerts||[]))if(p.t>=a.a&&(!a.b||p.t<a.b))L.push(['t-al',a.ev,TOP+2,'al']);
+  if(rb.P>0&&U.rb!==false)L.push(['t-rb',(sm?'Rainbow ':'Rainbow ')+rb.P+'%'+(rb.D>=5?(sm?' · 2×':' · double ')+rb.D+'%':''),TOP+2]);
   L.push(['t-cl',Math.round(p.cc)+(sm?'% cloud':'% cloudy'),G.cy(p.cc)]);
   L.push(['t-tp',deg(p.temp),G.ty(p.temp),'u']);
   L.push(['t-dw',deg(p.dew)+(sm?' dew':' dew point'),G.ty(p.dew)]);
@@ -415,7 +481,7 @@ function chips(p){
   const box=$('tags');
   box.innerHTML=L.map(([c,t,y,a])=>a?`<button type="button" class="tag ${c}" data-a="${a}">${t}</button>`:`<span class="tag ${c}">${t}</span>`).join('');
   const el=[...box.children],h=(el.length&&el[0].offsetHeight)||18,gap=sm?2:4,lo=TOP+2,hi=G.B-h-2;
-  const pos=L.map((l,i)=>({i,y:Math.max(lo,Math.min(hi,l[0]==='t-rb'?l[2]:l[2]-h-gap))})).sort((a,b)=>a.y-b.y);
+  const pos=L.map((l,i)=>({i,y:Math.max(lo,Math.min(hi,l[0]==='t-rb'||l[0]==='t-al'?l[2]:l[2]-h-gap))})).sort((a,b)=>a.y-b.y);
   for(let k=1;k<pos.length;k++)pos[k].y=Math.max(pos[k].y,pos[k-1].y+h+gap);
   for(let k=pos.length-1;k>=0;k--){const lim=k===pos.length-1?hi:pos[k+1].y-h-gap;pos[k].y=Math.min(pos[k].y,lim)}
   for(const q of pos)el[q.i].style.top=Math.round(q.y)+'px';
@@ -469,8 +535,8 @@ strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 const pop=$('pop');let opener=null;
-function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src==='pw'?'pw':'om');$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey()}
-function openPop(e){opener=e.currentTarget;sync();pop.hidden=false;$('popClose').focus()}
+function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':'on');$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
+function openPop(e){opener=e.currentTarget;renderAlerts();sync();pop.hidden=false;$('popClose').focus()}
 function closePop(){pop.hidden=true;if(opener)opener.focus()}
 $('info1').addEventListener('click',openPop);$('info2').addEventListener('click',openPop);
 $('popClose').addEventListener('click',closePop);
@@ -479,9 +545,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden)closePo
 $('segDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.days=+b.dataset.v;sync();save()});
 $('segUnit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.c=b.dataset.v==='C';sync();save()});
 $('segClock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.h12=b.dataset.v==='12';sync();save()});
+$('segRb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.rb=b.dataset.v==='on';sync();save()});
 function setSrc(v,reload){U.src=v;try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}sync();if(reload){closePop();boot()}}
 $('segSrc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v===(U.src||'om'))return;
-  if(v==='pw'&&!pwKey()){setSrc('pw',false);$('pwKey').focus();return}setSrc(v,true)});
+  if(v==='pw'&&!pwKey()){setSrc('pw',false);$('pwKey').focus();return}if(v==='ha'&&!haCfg()){setSrc('ha',false);$('haUrl').focus();return}setSrc(v,true)});
+$('haSave').addEventListener('click',()=>{const c={url:$('haUrl').value.trim(),token:$('haTok').value.trim(),entity:$('haEnt').value.trim()};const miss=!c.url?'haUrl':!c.token?'haTok':!c.entity?'haEnt':'';if(miss){$(miss).focus();return}try{localStorage.setItem('wx-ha',JSON.stringify(c))}catch(e){}setSrc('ha',true)});
+$('haClear').addEventListener('click',()=>{try{localStorage.removeItem('wx-ha')}catch(e){}setSrc('om',true)});
 $('keySave').addEventListener('click',()=>{const k=$('pwKey').value.trim();if(!k){$('pwKey').focus();return}try{localStorage.setItem('wx-pw-key',k)}catch(e){}setSrc('pw',true)});
 $('pwKey').addEventListener('keydown',e=>{if(e.key==='Enter')$('keySave').click()});
 $('keyClear').addEventListener('click',()=>{try{localStorage.removeItem('wx-pw-key')}catch(e){}$('pwKey').value='';setSrc('om',true)});
@@ -489,7 +558,7 @@ $('tempBtn').addEventListener('click',()=>{U.c=!U.c;save()});
 $('timeBtn').addEventListener('click',()=>{U.h12=!U.h12;save()});
 $('mTemp').addEventListener('click',()=>{U.c=!U.c;save()});
 $('mTime').addEventListener('click',()=>{U.h12=!U.h12;save()});
-$('tags').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='u')U.c=!U.c;else U.h12=!U.h12;save()});
+$('tags').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='al'){openPop({currentTarget:b});const x=$('alertsBox');if(x.scrollIntoView)x.scrollIntoView({block:'start'});return}if(b.dataset.a==='u')U.c=!U.c;else U.h12=!U.h12;save()});
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>layout());ro.observe(chart)}
 window.addEventListener('resize',layout);
 
@@ -500,15 +569,26 @@ function start(d){
   $('mPlace').textContent=d.place+' · '+src;
   $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
   $('load').hidden=true;
-  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':d.src==='Pirate Weather'?'Forecast: Pirate Weather (7 days). Air quality: Open-Meteo.com. ':'Forecast and air quality: Open-Meteo.com. ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud.';
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; turn them off above.';
   layout();
 }
 function msg(t){$('loadMsg').textContent=t}
+function renderAlerts(){
+  const box=$('alertsBox');box.textContent='';if(!D)return;
+  const now=Date.now()/1000,dt=t=>fm(D.tz,{weekday:'short'}).format(t*1000)+' '+clock(t,true);
+  for(const a of (D.alerts||[]).filter(a=>!a.b||a.b>now)){
+    const d=document.createElement('details'),sm=document.createElement('summary'),sub=document.createElement('small');
+    sm.textContent=a.ev;sub.textContent=dt(a.a)+' to '+(a.b?dt(a.b):'further notice');sm.appendChild(sub);d.appendChild(sm);
+    for(const t of[a.head,a.desc,a.inst])if(t){const q=document.createElement('p');q.textContent=t;d.appendChild(q)}
+    box.appendChild(d);
+  }
+}
 function boot(){
   $('load').hidden=false;$('loadBtns').hidden=true;
-  live().then(start).catch(e=>{msg(e&&e.message==='key'?'Pirate Weather didn\'t accept that API key. Open settings (i) to fix it, or try simulated data.':e&&e.message==='pw'?'Couldn\'t reach Pirate Weather. Try again, switch source in settings, or use simulated data.':'Couldn\'t load the forecast. Check your connection, or try simulated data.');$('loadBtns').hidden=false;$('retryBtn').focus()});
+  live().then(start).catch(e=>{msg(e&&e.message==='key'?'Pirate Weather didn\'t accept that API key. Open settings (i) to fix it, or try simulated data.':e&&e.message==='pw'?'Couldn\'t reach Pirate Weather. Try again, switch source in settings, or use simulated data.':e&&e.message==='hakey'?'Home Assistant rejected the access token. Open settings (i) to update it.':e&&e.message==='haent'?'Home Assistant didn\'t return an hourly forecast for that weather entity. Check the entity id in settings (i).':e&&e.message==='ha'?'Couldn\'t reach Home Assistant. Check the URL uses https and that this site is in cors_allowed_origins (see settings).':'Couldn\'t load the forecast. Check your connection, or try simulated data.');$('loadBtns').hidden=false;$('retryBtn').focus()});
 }
 $('retryBtn').addEventListener('click',boot);
+$('setBtn').addEventListener('click',openPop);
 $('simBtn2').addEventListener('click',()=>start(sample()));
 $('simBtn').addEventListener('click',()=>{const wasSample=D&&D.sample;closePop();if(wasSample)boot();else start(sample())});
 boot();
