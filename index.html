@@ -114,6 +114,27 @@ button.tag{pointer-events:auto;cursor:pointer}
   .sim{font-size:11px;min-height:28px;padding:3px 10px}
   .done{min-height:30px;padding:4px 12px;font-size:12px}
 }
+@media (min-width:261px){.wonly{display:none!important}}
+/* Crown scroll (watch experiment): the header scrolls away, then the chart sticks and the crown moves through the hours */
+.crownpad{display:none}
+.crown .app{padding:0}
+.crown .days{display:none}
+.crown .chart{position:sticky;top:0}
+.crown .crownpad{display:block}
+.ctime{display:none;position:absolute;top:2px;left:50%;transform:translateX(-50%);background:#000;color:var(--ink);font-size:12px;font-weight:700;line-height:1.5;padding:0 9px;border-radius:999px;box-shadow:0 0 0 1px #3a3642;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crown.hdrout .ctime{display:block}
+.toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.78);color:var(--ink);font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}
+.toast.on{opacity:1}
+.tut{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.82);display:grid;place-content:center;justify-items:center;gap:8px;padding:12px;text-align:center;transition:opacity .3s}
+.tut[hidden]{display:none}
+.tut.out{opacity:0}
+.tut svg{width:64px;height:64px}
+.tut p{margin:0;max-width:22ch;font-size:14px;line-height:1.3}
+.tut small{color:var(--mute);font-size:11px;max-width:24ch;line-height:1.3}
+.tut button{background:#2a2733;color:var(--lav);border:0;border-radius:999px;padding:4px 16px;font:inherit;font-size:13px;min-height:32px;cursor:pointer}
+.tut .knob{animation:turn 1.6s ease-in-out infinite}
+@keyframes turn{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.tut .knob{animation:none}.toast,.tut{transition:none}}
 </style>
 </head>
 <body>
@@ -139,12 +160,21 @@ button.tag{pointer-events:auto;cursor:pointer}
     <div class="sc" id="sc" tabindex="0" aria-label="Hourly forecast, scroll sideways or use arrow keys"><svg id="hourly"></svg></div>
     <div class="needle"></div>
     <div class="tags" id="tags"></div>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="ctime" id="ctime"></div>
   </div>
   <div class="days"><svg class="strip" id="strip" tabindex="0" role="img" aria-label="Daily overview, drag to scrub or tap a day to jump to it"></svg></div>
+  <div class="crownpad" id="crownPad"></div>
   <div class="load" id="load" role="status" aria-live="polite">
     <svg viewBox="0 0 72 72" aria-hidden="true"><g class="ray"><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(0 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(45 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(90 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(135 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(180 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(225 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(270 36 36)"/><path d="M36 4v10" stroke="#f5dc68" stroke-width="3" stroke-linecap="round" transform="rotate(315 36 36)"/></g><circle cx="36" cy="36" r="13" fill="#f5dc68"/><path d="M22 52a10 10 0 0 1 9-10 13 13 0 0 1 24 3 8 8 0 0 1-1 16H25a8 8 0 0 1-3-9Z" fill="#8e9096"/></svg>
     <p id="loadMsg">Loading forecast…</p>
     <div class="btns" id="loadBtns" hidden><button type="button" id="retryBtn">Try again</button><button type="button" id="simBtn2">Simulate data</button><button type="button" id="setBtn">Settings</button></div>
+  </div>
+  <div class="tut" id="tut" hidden role="dialog" aria-label="How to scroll">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="34" height="38" rx="10" fill="#1b1922" stroke="#9a97a3" stroke-width="2"/><path d="M15 40c5-9 9-11 13-6s8 2 11-6" fill="none" stroke="#d6c6f5" stroke-width="2" stroke-linecap="round"/><path d="M27 20v26" stroke="#f4f2f7" stroke-width="1.5"/><g class="knob"><rect x="44" y="24" width="7" height="16" rx="2" fill="#d6c6f5"/><path d="M45 28h5M45 32h5M45 36h5" stroke="#1b1922" stroke-width="1"/></g><path d="M57 22v20M54 25l3-3 3 3M54 39l3 3 3-3" fill="none" stroke="#f5dc68" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p>Turn the Digital Crown to scroll through the weather.</p>
+    <small>Tap the chart to switch between hourly and all days.</small>
+    <button type="button" id="tutOk">Got it</button>
   </div>
   <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-label="Settings and info">
     <div class="pin">
@@ -171,6 +201,8 @@ button.tag{pointer-events:auto;cursor:pointer}
         <small>Saved only in this browser. HA must be reachable over https and allow this site in configuration.yaml, then restart HA:</small>
         <code id="haYaml"></code>
       </div>
+      <div class="prow wonly"><span>Crown scroll</span><div class="seg" id="segCrown"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+      <button class="sim wonly" id="tutBtn" type="button">Show crown tip</button>
       <p id="note"></p>
       <button class="sim" id="simBtn" type="button">Simulate data</button>
       <button class="done" id="popClose" type="button">Done</button>
@@ -182,7 +214,7 @@ button.tag{pointer-events:auto;cursor:pointer}
 const $=id=>document.getElementById(id);
 const sc=$('sc'),hs=$('hourly'),strip=$('strip'),chart=$('chart');
 const TOP=26,R=Math.PI/180;
-let D=null,pph=34,f=0,fNow=0,X0=18,G=null;
+let D=null,pph=34,f=0,fNow=0,X0=18,G=null,ov=false;
 let U={c:false,h12:false};
 try{Object.assign(U,JSON.parse(localStorage.getItem('wx-units')||'{}'))}catch(e){}
 const last=a=>a[a.length-1];
@@ -402,11 +434,11 @@ function runs(P,min){const out=[];let a=-1;P.forEach((p,i)=>{if(p.rb.P>=min){if(
 function drawHourly(){
   const P=D.pts,vw=sc.clientWidth,H=sc.clientHeight,small=vw<260;
   X0=small?10:18;chart.style.setProperty('--x0',X0+'px');
-  pph=Math.max(small?32:36,Math.min(64,vw/11));
+  pph=ov?Math.max(.4,(vw-X0-8)/Math.max(1,P.length-1)):Math.max(small?32:36,Math.min(64,vw/11));
   const W=X0+(P.length-1)*pph+vw,B=H,ch=B-TOP,x=i=>X0+i*pph,xt=t=>X0+(t-P[0].t)/3600*pph;
   const lo=Math.min(...P.map(p=>Math.min(p.temp,p.dew))),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo);
   const ty=v=>TOP+ch*(small?.62:.66)-(v-lo)/rg*ch*.3,cy=v=>TOP+v/100*ch,ry=v=>B-v/100*ch*.62;
-  const dn=fm(D.tz,{weekday:'long'}),orbR=Math.max(8,Math.min(ch*.07,28)),orbY=TOP+orbR*2.4;
+  const dn=fm(D.tz,{weekday:ov?'short':'long'}),orbR=ov?Math.max(6,Math.min(ch*.045,16)):Math.max(8,Math.min(ch*.07,28)),orbY=TOP+orbR*2.4;
   let s=`<defs><clipPath id="hc"><rect x="0" y="${TOP}" width="${W}" height="${ch}"/></clipPath></defs><g clip-path="url(#hc)">`+sky(xt,TOP,ch,W,'h');
   for(const e of D.sun){const sx=xt(e.noon);if(sx>-200&&sx<W+200)s+=sunSvg(sx,orbY,orbR,true)}
   for(let k=0;k<D.sun.length-1;k++){const m=(D.sun[k].set+D.sun[k+1].rise)/2,mx=xt(m);if(mx>-50&&mx<W+50)s+=moonSvg(mx,orbY,orbR*.8,moonP(m))}
@@ -416,24 +448,27 @@ function drawHourly(){
   s+=`<path d="${rl}L${W} ${B}L0 ${B}Z" fill="var(--rain)" opacity=".72"/><path d="${rl}" fill="none" stroke="#5b7fc0" stroke-width="1.5"/>`;
   P.forEach((p,i)=>{if(p.pr>=.005){const h=Math.min(1,p.pr/.12)*ch*.22;s+=`<rect x="${x(i)-pph*.45}" y="${B-h}" width="${pph*.9}" height="${h}" fill="#4f74b8" opacity=".9"/>`}});
   const rbw=Math.max(2,ch*.011);
-  if(U.rb!==false)spans(P,Math.max(8,rbMin()),x,pph/2,pph*(small?4:3.5),rbw*14).forEach((r,n)=>{
+  if(U.rb!==false&&!ov)spans(P,Math.max(8,rbMin()),x,pph/2,pph*(small?4:3.5),rbw*14).forEach((r,n)=>{
     s+=bow(r.xa,r.xb,B,ch*.8,rbw,r.P,r.D,`Rainbow ${r.P}%`+(r.D>=5?` · double ${r.D}%`:''),'rbh'+n,small?11:14)});
-  P.forEach((p,i)=>{if(hourOf(p.t,D.tz)===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${B}" stroke="#777"/><text x="${x(i)+8}" y="${orbY+orbR*(small?1:2.2)+(small?18:Math.min(48,vw/9))}" font-size="${small?18:Math.min(48,vw/9)}" fill="#000" opacity=".34">${dn.format(p.t*1000)}</text>`});
+  const dfs=ov?(small?12:18):small?18:Math.min(48,vw/9);
+  P.forEach((p,i)=>{if(hourOf(p.t,D.tz)===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${B}" stroke="#777"/><text x="${x(i)+(ov?3:8)}" y="${orbY+orbR*(small?1:2.2)+dfs}" font-size="${dfs}" fill="#000" opacity="${ov?.5:.34}">${dn.format(p.t*1000)}</text>`});
   s+='</g>';
   // hour axis with sunrise / sunset times
   const ev=[];for(const e of D.sun)for(const t of[e.rise,e.set])if(t>=P[0].t&&t<=last(P).t)ev.push([xt(t),t]);
-  ev.forEach(([ex,t])=>{const r=small?3.5:5;s+=`<text x="${ex}" y="${small?10:12}" text-anchor="middle" font-size="${small?10:13}" font-weight="700" fill="#fff">${clock(t,true)}</text><path d="M${ex-r} ${TOP}a${r} ${r} 0 0 1 ${2*r} 0Z" fill="#f5dc68"/>`;
+  ev.forEach(([ex,t])=>{const r=small?3.5:5;if(!ov)s+=`<text x="${ex}" y="${small?10:12}" text-anchor="middle" font-size="${small?10:13}" font-weight="700" fill="#fff">${clock(t,true)}</text>`;s+=`<path d="M${ex-r} ${TOP}a${r} ${r} 0 0 1 ${2*r} 0Z" fill="#f5dc68"/>`;
     for(let k=0;k<5;k++){const a=Math.PI*(1+(k+.5)/5),r1=r+1.5,r2=r+(small?3.5:5);s+=`<line x1="${ex+r1*Math.cos(a)}" y1="${TOP+r1*Math.sin(a)}" x2="${ex+r2*Math.cos(a)}" y2="${TOP+r2*Math.sin(a)}" stroke="#f5dc68" stroke-width="1.4" stroke-linecap="round"/>`}});
   for(const a of (D.alerts||[])){const xa=Math.max(0,xt(a.a)),xb=Math.min(W,a.b?xt(a.b):W);if(xb>xa)s+=`<rect x="${xa}" y="0" width="${xb-xa}" height="4" rx="2" fill="#ff8a1f"/><line x1="${xa}" x2="${xa}" y1="0" y2="${TOP}" stroke="#ff8a1f" stroke-width="1" opacity=".6"/>`}
-  const step=pph<40?2:1;
+  const step=ov?[1,2,3,6,12,24].find(k=>k*pph>=(small?22:32))||24:pph<40?2:1;
   P.forEach((p,i)=>{const h=hourOf(p.t,D.tz);
     if(h===0)s+=`<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${TOP}" stroke="#777"/>`;
-    if(h%step===0&&!ev.some(e=>Math.abs(e[0]-x(i))<(small?26:36)))s+=`<text x="${x(i)}" y="18" text-anchor="middle" font-size="${small?11:15}" fill="#bbb">${hourLbl(h)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${TOP+5}" stroke="#666"/>`;
+    if(h%step===0&&(ov||!ev.some(e=>Math.abs(e[0]-x(i))<(small?26:36))))s+=`<text x="${x(i)}" y="18" text-anchor="middle" font-size="${small?11:15}" fill="#bbb">${hourLbl(h)}</text><line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${TOP+5}" stroke="#666"/>`;
   });
   s+=`<path d="${curve(P.map((p,i)=>[x(i),ty(p.dew)]))}" fill="none" stroke="#6b3fb0" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
   s+=`<path d="${curve(P.map((p,i)=>[x(i),ty(p.temp)]))}" fill="none" stroke="var(--temp)" stroke-width="2.5"/>`;
-  const ls=pph<44?2:1;
-  P.forEach((p,i)=>{if(i%ls)return;s+=`<circle cx="${x(i)}" cy="${ty(p.temp)}" r="3" fill="var(--temp)"/><text x="${x(i)}" y="${ty(p.temp)-9}" text-anchor="middle" font-size="${small?13:17}" font-weight="700" fill="#4a1590" stroke="rgba(255,255,255,.5)" stroke-width="3" paint-order="stroke">${deg(p.temp)}</text>`});
+  const ls=pph<44?2:1,hl=new Set();
+  if(ov){const g={};P.forEach((p,i)=>{const d=Math.floor((p.t-D.mid0)/86400);(g[d]=g[d]||[]).push(i)}); // overview: label each day's high and low
+    for(const a of Object.values(g)){if(a.length<6)continue;let mx=a[0],mn=a[0];for(const i of a){if(P[i].temp>P[mx].temp)mx=i;if(P[i].temp<P[mn].temp)mn=i}hl.add(mx);hl.add(mn)}}
+  P.forEach((p,i)=>{if(ov?!hl.has(i):i%ls)return;s+=`<circle cx="${x(i)}" cy="${ty(p.temp)}" r="3" fill="var(--temp)"/><text x="${x(i)}" y="${ty(p.temp)-9}" text-anchor="middle" font-size="${small?13:17}" font-weight="700" fill="#4a1590" stroke="rgba(255,255,255,.5)" stroke-width="3" paint-order="stroke">${deg(p.temp)}</text>`});
   hs.setAttribute('width',W);hs.setAttribute('viewBox',`0 0 ${W} ${H}`);hs.innerHTML=s;
   G={ty,cy,ry,bar:v=>Math.min(1,v/.12)*ch*.22,B,small};
 }
@@ -441,6 +476,7 @@ function drawHourly(){
 // ---------- 10-day strip ----------
 function drawStrip(){
   const P=D.pts,W=strip.clientWidth,H=strip.clientHeight,small=W<260,nd=D.nd,dw=W/nd;
+  if(!W||!H){strip.innerHTML='';return} // hidden (crown scroll)
   const T=small?16:24,Bt=H-(small?14:22),chH=Bt-T,xu=t=>(t-D.mid0)/86400*dw;
   const lo=Math.min(...P.map(p=>p.dew)),hi=Math.max(...P.map(p=>p.temp)),rg=Math.max(8,hi-lo),ty=v=>T+chH*.78-(v-lo)/rg*chH*.5;
   const edge=(fn,r)=>{const v=soften(P.map(fn),r||0);return[[0,v[0]],...P.map((p,i)=>[xu(p.t),v[i]]),[W,last(v)]]};
@@ -511,7 +547,7 @@ function readout(){
   $('moonIco').innerHTML=moonSvg(0,0,13,mp);
   chips(p);
   $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);
-  $('mTemp').textContent=deg(p.temp);$('mClock').textContent=fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true);
+  $('mTemp').textContent=deg(p.temp);$('mClock').textContent=$('ctime').textContent=fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true);
   const aq=aqiCat(p.aqi),hasAq=p.aqi!=null;$('aqp').hidden=!hasAq;
   if(hasAq){$('aqDot').style.background=aq[1];$('aqTxt').textContent='AQI '+Math.round(p.aqi)+' · '+aq[0];$('aqp').title='US Air Quality Index'}
   $('mSub').innerHTML=condition(p)+(hasAq?`<i class="dot" style="background:${aq[1]}"></i>${Math.round(p.aqi)}`:'');
@@ -520,12 +556,39 @@ function readout(){
 // ---------- wiring ----------
 const days=()=>Math.max(1,Math.min(D.ndAll,U.days||(innerWidth<=260?3:10)));
 function view(){const n=days();D.nd=n;D.pts=D.all.slice(0,n*24);f=Math.min(f,D.pts.length-1)}
-function fit(){if(innerWidth<=260){const h=Math.max(140,innerHeight-$('mini').offsetHeight);chart.style.height=h+'px'}else chart.style.height=''}
-function layout(){if(!D)return;view();fit();drawHourly();sc.scrollLeft=f*pph;drawStrip();readout()}
+const isCrown=()=>innerWidth<=260&&U.crown!==false;
+function fit(){if(innerWidth<=260){const h=isCrown()?innerHeight:Math.max(140,innerHeight-$('mini').offsetHeight);chart.style.height=h+'px'}else chart.style.height=''}
+function layout(){if(!D)return;const cr=isCrown();document.documentElement.classList.toggle('crown',cr);if(!cr)ov=false;view();fit();drawHourly();setLeft(f*pph);drawStrip();readout();if(cr)crownSync()}
+// ---------- crown scroll (watch): page scroll first hides the header, then moves through the hours ----------
+// The chart is sticky; a spacer under it gives the Digital Crown room to scroll. Past the header, every
+// `rate()` px of page scroll is one hour, counted from fA (the hour you were on when the header went away).
+let fA=0,expY=null,expL=null,yraf=0;
+const rate=()=>ov?8:20,hdr=()=>$('mini').offsetHeight,maxF=()=>D.pts.length-1;
+function setLeft(v){if(Math.abs(sc.scrollLeft-v)>.5){expL=v;sc.scrollLeft=v}}
+function hdrOut(){document.documentElement.classList.toggle('hdrout',scrollY>=hdr()-4)}
+function pad(){$('crownPad').style.height=Math.max(0,(maxF()-fA)*rate())+'px'}
+function crownSync(){ // f moved by a swipe, a tap or a redraw: move the page to match
+  const h=hdr();if(scrollY<h-1)fA=f;else if(f<fA)fA=f;pad();
+  hdrOut();if(scrollY<h-1)return;const ty=h+(f-fA)*rate();if(Math.abs(ty-scrollY)>1){expY=ty;scrollTo(0,ty)}}
+window.addEventListener('scroll',()=>{if(!D||!isCrown()||yraf)return;yraf=requestAnimationFrame(()=>{yraf=0;
+  const y=scrollY;hdrOut();if(expY!=null&&Math.abs(y-expY)<=1){expY=null;return}expY=null;tutDone(true);
+  const h=hdr(),nf=y<=h?fA:Math.min(maxF(),fA+(y-h)/rate());if(Math.abs(nf-f)<1e-6)return;
+  f=nf;setLeft(f*pph);readout();moveWin()})},{passive:true});
+// tap the chart to switch between hourly and all days; the hour you're on stays put
+let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1100)}
+sc.addEventListener('click',()=>{if(!D||!isCrown())return;ov=!ov;layout();toast(ov?(D.nd===1?'1 day':'All '+D.nd+' days'):'Hourly')});
+// first-run tip
+const tut=$('tut');let tutAt=0;
+function tutShow(){tut.classList.remove('out');tut.hidden=false;tutAt=Date.now();$('tutOk').focus()}
+function tutDone(fromScroll){if(tut.hidden||(fromScroll&&Date.now()-tutAt<700))return;try{localStorage.setItem('wx-tut','1')}catch(e){}tut.classList.add('out');setTimeout(()=>{tut.hidden=true},300)}
+$('tutOk').addEventListener('click',()=>tutDone(false));
+$('tutBtn').addEventListener('click',()=>{closePop();if(!isCrown()){U.crown=true;save()}tutShow()});
 function go(fr,smooth){fr=Math.max(0,Math.min(D.pts.length-1,fr));sc.scrollTo({left:fr*pph,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
 function save(){try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}layout()}
 let raf=0;
-sc.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;f=sc.scrollLeft/pph;readout();moveWin()})},{passive:true});
+sc.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
+  if(expL!=null&&Math.abs(sc.scrollLeft-expL)<=1){expL=null;return}expL=null; // our own scroll, f is already right
+  f=sc.scrollLeft/pph;readout();moveWin();if(D&&isCrown())crownSync()})},{passive:true});
 sc.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(Math.round(f)+(e.key==='ArrowRight'?1:-1),true)}});
 // 10-day strip: drag scrubs continuously, a tap glides to that day
 const stripHour=cx=>{const r=strip.getBoundingClientRect();return(D.mid0+(cx-r.left)/strip._dw*86400-D.pts[0].t)/3600};
@@ -540,7 +603,7 @@ strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
 $('nowBtn').addEventListener('click',()=>go(fNow,true));
 const pop=$('pop');let opener=null;
-function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin??50));$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
+function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin??50));set('segCrown',U.crown===false?'off':'on');$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
 function openPop(e){opener=e.currentTarget;renderAlerts();sync();pop.hidden=false;$('popClose').focus()}
 function closePop(){pop.hidden=true;if(opener)opener.focus()}
 $('info1').addEventListener('click',openPop);$('info2').addEventListener('click',openPop);
@@ -551,6 +614,7 @@ $('segDays').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('segUnit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.c=b.dataset.v==='C';sync();save()});
 $('segClock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.h12=b.dataset.v==='12';sync();save()});
 $('segRb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;U.rb=v!=='off';if(U.rb)U.rbMin=+v;sync();save()});
+$('segCrown').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;U.crown=b.dataset.v==='on';sync();save();if(!U.crown)scrollTo(0,0)});
 function setSrc(v,reload){U.src=v;try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}sync();if(reload){closePop();boot()}}
 $('segSrc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(v===(U.src||'om'))return;
   if(v==='pw'&&!pwKey()){setSrc('pw',false);$('pwKey').focus();return}if(v==='ha'&&!haCfg()){setSrc('ha',false);$('haUrl').focus();return}setSrc(v,true)});
@@ -568,14 +632,15 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>layout());ro.observe(c
 window.addEventListener('resize',layout);
 
 function start(d){
-  prep(d);fNow=f=Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);
+  prep(d);fNow=f=fA=Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);ov=false;scrollTo(0,0);
   $('place').textContent=d.place;
   const src=d.sample?'simulated':d.src;$('src').textContent=src;
   $('mPlace').textContent=d.place+' · '+src;
   $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
   $('load').hidden=true;
-  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; set a minimum chance or turn them off above.';
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; set a minimum chance or turn them off above.'+(innerWidth<=260?' Crown scroll: turn the Digital Crown to move through the hours, and tap the chart to switch between hourly and all days.':'');
   layout();
+  if(isCrown()){let seen=false;try{seen=!!localStorage.getItem('wx-tut')}catch(e){}if(!seen)tutShow()}
 }
 function msg(t){$('loadMsg').textContent=t}
 function renderAlerts(){
