@@ -129,7 +129,10 @@ button.tag{pointer-events:auto;cursor:pointer}
 .ctime::after{content:"";display:inline-block;width:0;height:0;margin:0 0 2px 5px;border:4px solid transparent;border-top-color:var(--mute);border-bottom:0;vertical-align:middle}
 .ctime:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .crown .ctime{display:block}
-.crown.sheet .top{display:grid;grid-template-columns:minmax(0,1fr);position:fixed;inset:0;z-index:22;background:#000;overflow-y:auto;padding:calc(var(--m,0px) + 6px) 14px calc(var(--m,0px) + 12px);gap:8px;align-content:start}
+/* the sheet takes over the page, so the crown scrolls the sheet; the chart waits, hidden, on the same hour */
+.crown.sheet .top{display:grid;grid-template-columns:minmax(0,1fr);position:relative;z-index:22;background:#000;min-height:calc(100vh - 2*var(--m,0px));padding:6px 14px 12px;gap:8px;align-content:start}
+.crown.sheet .chart{position:fixed;left:0;right:0;visibility:hidden}
+.crown.sheet .crownpad{display:none}
 .crown.sheet .place{font-size:15px;flex-wrap:wrap;gap:2px 8px}
 .crown.sheet .place small{font-size:11px;flex-basis:100%;order:3}
 .crown.sheet .info{width:30px;height:30px;font-size:15px}
@@ -590,7 +593,7 @@ const rate=()=>ov?8:20,maxF=()=>D.pts.length-1;
 function setLeft(v){if(Math.abs(sc.scrollLeft-v)>.5){expL=v;sc.scrollLeft=v}}
 function crownSync(){ // f moved by a swipe, a tap or a redraw: move the page to match
   $('crownPad').style.height=maxF()*rate()+'px';const ty=f*rate();if(Math.abs(ty-scrollY)>1){expY=ty;scrollTo(0,ty)}}
-window.addEventListener('scroll',()=>{if(!D||!isCrown()||yraf)return;yraf=requestAnimationFrame(()=>{yraf=0;
+window.addEventListener('scroll',()=>{if(!D||!isCrown()||yraf||document.documentElement.classList.contains('sheet'))return;yraf=requestAnimationFrame(()=>{yraf=0;
   const y=scrollY;if(expY!=null&&Math.abs(y-expY)<=1){expY=null;return}expY=null;tutDone(true);
   const nf=Math.max(0,Math.min(maxF(),y/rate()));if(Math.abs(nf-f)<1e-6)return;
   f=nf;setLeft(f*pph);readout();moveWin()})},{passive:true});
@@ -624,7 +627,8 @@ function moveOv(){if(!ov||!D._ov)return;const o=D._ov,t=at(f).t,d=Math.max(0,Mat
 // ---------- details sheet: tap the time pill ----------
 let sheetBack=null;
 function sheetOpen(on){const de=document.documentElement;if(de.classList.contains('sheet')===on)return;de.classList.toggle('sheet',on);
-  if(on){sheetBack=document.activeElement;$('shutBtn').focus()}else if(sheetBack&&sheetBack.focus)sheetBack.focus()}
+  if(on){sheetBack=document.activeElement;scrollTo(0,0);$('shutBtn').focus({preventScroll:true})}
+  else{if(D&&isCrown())crownSync();if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true})}}
 $('ctime').addEventListener('click',e=>{e.stopPropagation();tutDone(false);sheetOpen(true)});
 $('shutBtn').addEventListener('click',()=>sheetOpen(false));$('shutBtn2').addEventListener('click',()=>sheetOpen(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pop.hidden&&document.documentElement.classList.contains('sheet'))sheetOpen(false)});
