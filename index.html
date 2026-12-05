@@ -129,10 +129,12 @@ button.tag{pointer-events:auto;cursor:pointer}
 .ctime::after{content:"";display:inline-block;width:0;height:0;margin:0 0 2px 5px;border:4px solid transparent;border-top-color:var(--mute);border-bottom:0;vertical-align:middle}
 .ctime:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
 .crown .ctime{display:block}
-/* the sheet takes over the page, so the crown scrolls the sheet; the chart waits, hidden, on the same hour */
+.cnow{display:none;position:absolute;z-index:2;right:4px;bottom:4px;background:#000;color:var(--lav);border:0;font:inherit;font-size:12px;font-weight:700;line-height:1.5;padding:1px 10px;border-radius:999px;box-shadow:0 0 0 1px #4a4555;cursor:pointer}
+.cnow:focus-visible{outline:2px solid var(--lav);outline-offset:2px}
+.crown .cnow.on{display:block}
+/* the sheet replaces the page, so the crown scrolls the sheet; the chart comes back on the same hour */
 .crown.sheet .top{display:grid;grid-template-columns:minmax(0,1fr);position:relative;z-index:22;background:#000;min-height:calc(100vh - 2*var(--m,0px));padding:6px 14px 12px;gap:8px;align-content:start}
-.crown.sheet .chart{position:fixed;left:0;right:0;visibility:hidden}
-.crown.sheet .crownpad{display:none}
+.crown.sheet .chart,.crown.sheet .crownpad{display:none}
 .crown.sheet .place{font-size:15px;flex-wrap:wrap;gap:2px 8px}
 .crown.sheet .place small{font-size:11px;flex-basis:100%;order:3}
 .crown.sheet .info{width:30px;height:30px;font-size:15px}
@@ -189,6 +191,7 @@ button.tag{pointer-events:auto;cursor:pointer}
     <div class="toast" id="toast" aria-live="polite"></div>
     <div class="ovw" id="ovw" aria-hidden="true"><svg id="ovs"></svg></div>
     <button class="ctime" id="ctime" type="button" aria-label="Show details"></button>
+    <button class="cnow" id="cnow" type="button" aria-label="Back to now">Now</button>
   </div>
   <div class="days"><svg class="strip" id="strip" tabindex="0" role="img" aria-label="Daily overview, drag to scrub or tap a day to jump to it"></svg></div>
   <div class="crownpad" id="crownPad"></div>
@@ -200,7 +203,7 @@ button.tag{pointer-events:auto;cursor:pointer}
   <div class="tut" id="tut" hidden role="dialog" aria-label="How to scroll">
     <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="14" width="34" height="38" rx="10" fill="#1b1922" stroke="#9a97a3" stroke-width="2"/><path d="M15 40c5-9 9-11 13-6s8 2 11-6" fill="none" stroke="#d6c6f5" stroke-width="2" stroke-linecap="round"/><path d="M27 20v26" stroke="#f4f2f7" stroke-width="1.5"/><g class="knob"><rect x="44" y="24" width="7" height="16" rx="2" fill="#d6c6f5"/><path d="M45 28h5M45 32h5M45 36h5" stroke="#1b1922" stroke-width="1"/></g><path d="M57 22v20M54 25l3-3 3 3M54 39l3 3 3-3" fill="none" stroke="#f5dc68" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <p>Turn the Digital Crown to scroll through the weather.</p>
-    <small>Tap the time at the top for details. Tap the chart to see all days.</small>
+    <small>Tap the time at the top for details. Tap the chart to see all days, then tap a day to jump to it.</small>
     <button type="button" id="tutOk">Got it</button>
   </div>
   <div class="pop" id="pop" hidden role="dialog" aria-modal="true" aria-label="Settings and info">
@@ -571,7 +574,7 @@ function readout(){
   $('moon').textContent=moonName(mp);$('moonPct').textContent=Math.round((1-Math.cos(mp*2*Math.PI))/2*100)+'% lit';
   $('moonIco').innerHTML=moonSvg(0,0,13,mp);
   chips(p);
-  $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);
+  $('nowBtn').classList.toggle('on',Math.abs(f-fNow)>1);$('cnow').classList.toggle('on',Math.abs(f-fNow)>1);
   $('mTemp').textContent=deg(p.temp);$('mClock').textContent=$('ctime').textContent=fm(D.tz,{weekday:'short'}).format(ms)+' '+clock(p.t,true);
   const aq=aqiCat(p.aqi),hasAq=p.aqi!=null;$('aqp').hidden=!hasAq;
   if(hasAq){$('aqDot').style.background=aq[1];$('aqTxt').textContent='AQI '+Math.round(p.aqi)+' · '+aq[0];$('aqp').title='US Air Quality Index'}
@@ -584,7 +587,9 @@ const days=()=>Math.max(1,Math.min(D.ndAll,U.days||(innerWidth<=260?3:10)));
 function view(){const n=days();D.nd=n;D.pts=D.all.slice(0,n*24);f=Math.min(f,D.pts.length-1)}
 const isCrown=()=>innerWidth<=260&&U.crown!==false,edge=()=>isCrown()?(U.edge??12):0;
 function fit(){document.documentElement.style.setProperty('--m',edge()+'px');if(innerWidth<=260){const h=isCrown()?innerHeight-2*edge():Math.max(140,innerHeight-$('mini').offsetHeight);chart.style.height=Math.max(120,h)+'px'}else chart.style.height=''}
+const sheetOn=()=>document.documentElement.classList.contains('sheet');
 function layout(){if(!D)return;const cr=isCrown();document.documentElement.classList.toggle('crown',cr);if(!cr){ov=false;sheetOpen(false)}chart.classList.toggle('ov',ov);
+  if(cr&&sheetOn()){readout();return} // the sheet is the whole page: no chart to draw, no page scroll to touch
   view();fit();drawHourly();setLeft(f*pph);drawStrip();if(ov)drawDays();readout();if(cr)crownSync()}
 // ---------- crown scroll (watch) ----------
 // The chart is sticky; a spacer under it gives the Digital Crown room to scroll. Every `rate()` px of page scroll is one hour.
@@ -592,8 +597,8 @@ let expY=null,expL=null,yraf=0;
 const rate=()=>ov?8:20,maxF=()=>D.pts.length-1;
 function setLeft(v){if(Math.abs(sc.scrollLeft-v)>.5){expL=v;sc.scrollLeft=v}}
 function crownSync(){ // f moved by a swipe, a tap or a redraw: move the page to match
-  $('crownPad').style.height=maxF()*rate()+'px';const ty=f*rate();if(Math.abs(ty-scrollY)>1){expY=ty;scrollTo(0,ty)}}
-window.addEventListener('scroll',()=>{if(!D||!isCrown()||yraf||document.documentElement.classList.contains('sheet'))return;yraf=requestAnimationFrame(()=>{yraf=0;
+  if(sheetOn())return;$('crownPad').style.height=maxF()*rate()+'px';const ty=f*rate();if(Math.abs(ty-scrollY)>1){expY=ty;scrollTo(0,ty)}}
+window.addEventListener('scroll',()=>{if(!D||!isCrown()||yraf||sheetOn())return;yraf=requestAnimationFrame(()=>{yraf=0;
   const y=scrollY;if(expY!=null&&Math.abs(y-expY)<=1){expY=null;return}expY=null;tutDone(true);
   const nf=Math.max(0,Math.min(maxF(),y/rate()));if(Math.abs(nf-f)<1e-6)return;
   f=nf;setLeft(f*pph);readout();moveWin()})},{passive:true});
@@ -623,25 +628,29 @@ function drawDays(){
 }
 function moveOv(){if(!ov||!D._ov)return;const o=D._ov,t=at(f).t,d=Math.max(0,Math.min(o.n-1,Math.floor((t-D.mid0)/86400))),t0=D.mid0+d*86400,y=o.top+d*o.rh,x=o.L+(t-t0)/86400*(o.W-o.L-o.R);
   $('ovn').innerHTML=`<rect x="1" y="${y-2}" width="${o.W-2}" height="${o.rh-2}" rx="8" fill="none" stroke="#d6c6f5" stroke-width="1.5"/><line x1="${x}" x2="${x}" y1="${y+o.lab-2}" y2="${y+o.rh-4}" stroke="#000" stroke-width="4" opacity=".5"/><line x1="${x}" x2="${x}" y1="${y+o.lab-2}" y2="${y+o.rh-4}" stroke="#fff" stroke-width="2"/>`;
-  const H=chart.clientHeight,off=Math.max(0,Math.min(o.tot-H,y+o.rh/2-H/2));$('ovs').style.transform=`translateY(${-off}px)`}
+  const H=chart.clientHeight,off=Math.max(0,Math.min(o.tot-H,y+o.rh/2-H/2));o.off=off;$('ovs').style.transform=`translateY(${-off}px)`}
 // ---------- details sheet: tap the time pill ----------
 let sheetBack=null;
 function sheetOpen(on){const de=document.documentElement;if(de.classList.contains('sheet')===on)return;de.classList.toggle('sheet',on);
   if(on){sheetBack=document.activeElement;scrollTo(0,0);$('shutBtn').focus({preventScroll:true})}
-  else{if(D&&isCrown())crownSync();if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true})}}
+  else{if(D&&isCrown())layout();if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true})}}
 $('ctime').addEventListener('click',e=>{e.stopPropagation();tutDone(false);sheetOpen(true)});
 $('shutBtn').addEventListener('click',()=>sheetOpen(false));$('shutBtn2').addEventListener('click',()=>sheetOpen(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pop.hidden&&document.documentElement.classList.contains('sheet'))sheetOpen(false)});
 // tap the chart to switch between hourly and all days; the hour you're on stays put
 let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1100)}
-chart.addEventListener('click',e=>{if(!D||!isCrown()||e.target.closest('button'))return;ov=!ov;layout();toast(ov?(D.nd===1?'1 day':'All '+D.nd+' days'):'Hourly')});
+chart.addEventListener('click',e=>{if(!D||!isCrown()||e.target.closest('button'))return;
+  if(ov&&D._ov){const o=D._ov,r=chart.getBoundingClientRect(),d=Math.floor((e.clientY-r.top+(o.off||0)-o.top)/o.rh);
+    if(d>=0&&d<o.n){const k=Math.max(0,Math.min(1,(e.clientX-r.left-o.L)/(o.W-o.L-o.R)));f=Math.max(0,Math.min(maxF(),(D.mid0+(d+k)*86400-D.pts[0].t)/3600))}}
+  ov=!ov;layout();toast(ov?(D.nd===1?'1 day':'All '+D.nd+' days'):fm(D.tz,{weekday:'short'}).format(at(f).t*1000)+' '+clock(at(f).t,true))});
 // first-run tip
 const tut=$('tut');let tutAt=0;
 function tutShow(){tut.classList.remove('out');tut.hidden=false;tutAt=Date.now();$('tutOk').focus()}
 function tutDone(fromScroll){if(tut.hidden||(fromScroll&&Date.now()-tutAt<700))return;try{localStorage.setItem('wx-tut','1')}catch(e){}tut.classList.add('out');setTimeout(()=>{tut.hidden=true},300)}
 $('tutOk').addEventListener('click',()=>tutDone(false));
 $('tutBtn').addEventListener('click',()=>{closePop();if(!isCrown()){U.crown=true;save()}tutShow()});
-function go(fr,smooth){fr=Math.max(0,Math.min(D.pts.length-1,fr));sc.scrollTo({left:fr*pph,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
+function jump(fr){f=Math.max(0,Math.min(D.pts.length-1,fr));setLeft(f*pph);readout();moveWin();crownSync()}
+function go(fr,smooth){fr=Math.max(0,Math.min(D.pts.length-1,fr));if(isCrown()){jump(fr);return}sc.scrollTo({left:fr*pph,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'auto'})}
 function save(){try{localStorage.setItem('wx-units',JSON.stringify(U))}catch(e){}layout()}
 let raf=0;
 sc.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;
@@ -659,7 +668,9 @@ strip.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if
   const day=Math.floor(stripHour(e.clientX)*3600/86400+(D.pts[0].t-D.mid0)/86400);go((Math.max(D.mid0+day*86400+6*3600,D.pts[0].t)-D.pts[0].t)/3600,true)});
 strip.addEventListener('pointercancel',()=>{drag=null});
 strip.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(f+(e.key==='ArrowRight'?24:-24),true)}});
-$('nowBtn').addEventListener('click',()=>go(fNow,true));
+const nowF=()=>Math.max(0,(Date.now()/1000-D.pts[0].t)/3600);
+$('nowBtn').addEventListener('click',()=>{fNow=nowF();go(fNow,true)});
+$('cnow').addEventListener('click',e=>{e.stopPropagation();if(!D)return;fNow=nowF();jump(fNow);toast('Now')});
 const pop=$('pop');let opener=null;
 function sync(){const set=(id,v)=>{for(const b of $(id).children)b.setAttribute('aria-pressed',String(b.dataset.v===String(v)))};set('segDays',D?days():10);set('segUnit',U.c?'C':'F');set('segClock',U.h12?12:24);set('segSrc',U.src||'om');set('segRb',U.rb===false?'off':String(U.rbMin??50));set('segCrown',U.crown===false?'off':'on');set('segEdge',U.edge??12);$('keyRow').hidden=U.src!=='pw';$('pwKey').value=pwKey();$('haRow').hidden=U.src!=='ha';const h=haCfg()||{};$('haUrl').value=h.url||'';$('haTok').value=h.token||'';$('haEnt').value=h.entity||'';$('haYaml').textContent='http:\n  cors_allowed_origins:\n    - '+location.origin}
 function openPop(e){opener=e.currentTarget;renderAlerts();sync();pop.hidden=false;$('popClose').focus()}
@@ -697,7 +708,7 @@ function start(d){
   $('mPlace').textContent=d.place+' · '+src;
   $('simBtn').textContent=d.sample?'Load live data':'Simulate data';
   $('load').hidden=true;
-  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; set a minimum chance or turn them off above.'+(innerWidth<=260?' Crown scroll: turn the Digital Crown to move through the hours, tap the time at the top for details, and tap the chart to switch between hourly and all days. Edge space keeps the top and bottom clear of the screen corners.':'');
+  $('note').textContent=(d.sample?'Showing simulated weather, not a forecast. ':'Forecast: '+(d.src==='Open-Meteo'?'Open-Meteo.com':d.src)+'. Air quality: Open-Meteo.com. Alerts: National Weather Service (US only). ')+'Tap the temperature for °F/°C and the time for 12/24-hour. Drag the day strip to scrub, tap a day to jump. Rainbow odds are an estimate from sun angle, rain chance and gaps in the cloud; set a minimum chance or turn them off above.'+(innerWidth<=260?' Crown scroll: turn the Digital Crown to move through the hours, tap the time at the top for details, tap the chart to see all days, tap a day to jump to it, and tap Now to come back to the current hour. Edge space keeps the top and bottom clear of the screen corners.':'');
   layout();
   if(isCrown()){let seen=false;try{seen=!!localStorage.getItem('wx-tut')}catch(e){}if(!seen)tutShow()}
 }
